@@ -1,0 +1,23 @@
+# Local credentials and machine state
+.env
+.env.*
+!.env.example
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+credentials.json
+secrets.*
+.ssh/
+.dsh/
+# Local build and transfer artifacts
+node_modules/
+__pycache__/
+*.pyc
+*.bundle
+*.log
+.DS_Store
+.product/iterations/*/board/.pending-*

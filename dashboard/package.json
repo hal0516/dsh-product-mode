@@ -1,0 +1,17 @@
+{
+  "name": "@local/product-dashboard",
+  "version": "2.3.0-rc.3",
+  "private": true,
+  "type": "module",
+  "engines": {"dsh": "^0.4.0-rc.1"},
+  "exports": {".": "./index.js", "./client": "./client.js"},
+  "files": ["index.js", "client.js", "cordis.patch.yml"],
+  "dsh": {
+    "bundle": {"patch": "./cordis.patch.yml"},
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": ["@deepseek-ai/dsh-client-ui-conversation"]
+    }
+  }
+}

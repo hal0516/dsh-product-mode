@@ -1,0 +1,8 @@
+{
+  "name": "@local/dsh-product-mode",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {"dsh": "^0.4.0-rc.1"},
+  "dsh": {"bundle": {"patch": "./cordis.patch.yml"}}
+}
