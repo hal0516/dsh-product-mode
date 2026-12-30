@@ -93,6 +93,33 @@ test('batch is one reviewable revision; restore appends and can itself be undone
   assert.equal(a.review(change(3,'继续')).before.revision,3)
 })
 
+// Exercise the real timer controller only; no React or DOM substitutes.
+const scheduleTrial=vm.runInNewContext(fs.readFileSync(new URL('./selftest.js',import.meta.url),'utf8')+'\nscheduleTrial',
+  {boardLabels:{},AbortController,setTimeout,clearTimeout})
+test('ST-02: immediate stop, mid-run cancellation and late progress cannot affect retry',{timeout:3000},async()=>{
+  const events=[],started=Promise.withResolvers(),late=Promise.withResolvers()
+  const progress=n=>events.push(n),end=key=>events.push(key)
+  scheduleTrial(()=>events.push('should not run'),progress,end)()
+  const cancel=scheduleTrial(async(signal,report)=>{
+    report(1);started.resolve(signal);await late.promise;report(2)
+  },progress,end)
+  const signal=await started.promise
+  cancel();assert.equal(signal.aborted,true)
+  const done=Promise.withResolvers()
+  scheduleTrial(async(_,report)=>{late.resolve();report(3)},progress,key=>{end(key);done.resolve()})
+  await done.promise
+  assert.deepEqual(events,[1,3,'stPassed'])
+})
+test('ST-02: timeout aborts work once, suppresses late error and permits clean retry',{timeout:3000},async()=>{
+  const events=[],late=Promise.withResolvers(),timed=Promise.withResolvers()
+  let active
+  scheduleTrial(async signal=>{active=signal;await late.promise;throw Error('late')},()=>{},
+    (key,code)=>{events.push([key,code]);timed.resolve()},40)
+  await timed.promise;assert.equal(active.aborted,true);late.resolve()
+  await new Promise(resolve=>scheduleTrial(async()=>{},()=>{},key=>{events.push([key]);resolve()}))
+  assert.deepEqual(events,[['stFailed','timeout'],['stPassed']])
+})
+
 test('parallel writers: exactly one winner on new directory and on existing baseline', async t => {
   const a = fixture(t)
   for (const base of [0,1]) {
@@ -386,4 +413,30 @@ test('ST-01/02: trial data replays without project reads, cache sharing or valid
   assert.equal(JSON.parse(await one.load('.product/iterations/v0.0.0/board/000001.json')).board.requirements[0].id,'PM-16')
   assert.equal(a.fails(ui.wbPacket(one.root,change),'review'),'PROJECT')
   assert.equal(fs.existsSync(a.folder),false)
+})
+
+test('PM-15/17: stale evidence rejected for new requests, old snapshots still replay',async t=>{
+  const a=copyFirst(t),load=loadFor(a)
+  const design={id:'D',requirement:'PM-16',title:'设计',proposal:'A',review:''}
+  const task={id:'T',design:'D',title:'实现',owner:'QA',criteria:'A',depends:'',status:'done',evidence:'A通过'}
+  const risk={id:'R',title:'故障',owner:'QA',review:'上线前',level:'R1',action:'验证X',status:'closed',evidence:'X通过'}
+  a.apply(change(1,[{kind:'design',item:design},{kind:'task',item:task},{kind:'risk',item:risk}],'batch'))
+  const base=(await ui.wbLatest(load,version)).board
+  const changed=[{kind:'task',item:{...task,criteria:'B',evidence:' A通过 '}},{kind:'risk',item:{...risk,level:'R4'}},{kind:'risk',item:{...risk,action:'验证Y'}}]
+  for(const step of changed){
+    assert.throws(()=>ui.wbPreview(base,[step]),/STALE_EVIDENCE/)
+    assert.equal(a.fails(ui.wbRequest(base,[step]),'review'),'STALE_EVIDENCE')
+    assert.equal(a.fails(ui.wbRequest(base,[step]),'apply','0'.repeat(64)),'STALE_EVIDENCE')
+    assert.doesNotThrow(()=>ui.wbPreview(base,[{kind:step.kind,item:{...step.item,evidence:'复测新条件'}}]))
+  }
+  const reopen={kind:'risk',item:{...risk,status:'open',level:'R4',evidence:''}}
+  assert.equal(ui.wbStats(ui.wbPreview(base,[reopen])).high,true)
+  assert.throws(()=>ui.wbPreview(base,[reopen,changed[1]]),/STALE_EVIDENCE/)
+  const verify={kind:'risk',item:{...risk,id:'R2',status:'verify',evidence:'复测已完成'}}
+  assert.doesNotThrow(()=>ui.wbPreview(base,[verify,{kind:'risk',item:{...verify.item,status:'closed'}}]))
+  const legacy=ui.wbRequest(base,changed.slice(0,2))
+  const board=boardModel.applyChange(base,legacy)
+  fs.writeFileSync(a.record(3),JSON.stringify({board,change:legacy,at:new Date().toISOString()}),{flag:'wx'})
+  assert.equal((await ui.wbLatest(load,version)).board.revision,3)
+  assert.equal(a.review(change(3,'继续')).before.revision,3)
 })

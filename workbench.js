@@ -1,5 +1,6 @@
 // Client-only drafts. No persistent browser storage or host writes.
 const boardLabels = {
+  wbFresh:['请更新验证证据，或先改为未完成／未关闭状态。','Update the evidence or reopen this item first.'],
   wbDecision:['决策与评审','Decisions & reviews'],wbPendingReview:['待决定','Pending'],wbChanges:['需修改','Changes requested'],wbRecorded:['已记录','Recorded'],
   wbSubject:['关联对象','Linked item'],wbBasis:['意见及依据（待决定时可空）','Notes and basis (optional while pending)'],wbNeedBasis:['请填写意见及依据。','Add notes and a basis.'],
   wbDecisionHelp:['仅记录本版意见，不代表批准或签收。改动关联内容会重新打开已记录的评审。','Iteration notes only, not approval. Editing reviewed content reopens recorded reviews.'],
@@ -54,6 +55,7 @@ const wbDefaults = {
 }
 const wbErrors = {BATCH:'wbSize',TOO_LARGE:'wbSize',NO_CHANGE:'wbSame',DUPLICATE_ID:'wbDup',CYCLE:'wbCycle',DEPENDENCY:'wbWait',UNFINISHED_TASK:'wbUnfinished',EVIDENCE:'wbProof'}
 wbErrors.BASIS='wbNeedBasis'
+wbErrors.STALE_EVIDENCE='wbFresh'
 const wbCache = new Map()
 function wbSubjects(board){return [...board.requirements,...board.designs,...board.tasks,...board.risks]}
 function wbTrace(board,id){
@@ -76,7 +78,7 @@ function wbRequest(board,steps) {
 }
 function wbPreview(board,steps) {
   const change = wbRequest(board,steps)
-  return change ? boardModel.applyChange(board,change) : board
+  return change ? boardModel.applyRequest(board,change) : board
 }
 function wbStats(board) {
   const done=board.tasks.filter(row=>row.status==='done').length

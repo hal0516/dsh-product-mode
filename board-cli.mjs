@@ -6,7 +6,7 @@ import { homedir } from 'node:os'
 import { createRequire } from 'node:module'
 import { createHash, randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
-const { emptyBoard, validateBoard, applyChange, boardTarget } = createRequire(import.meta.url)('./board.js')
+const { emptyBoard, validateBoard, applyChange, applyRequest, boardTarget } = createRequire(import.meta.url)('./board.js')
 const LIMIT = 256 * 1024, INPUT = 40 * 1024
 const flags = fs.constants
 const dirs = []
@@ -126,7 +126,7 @@ function main(args) {
   const hash = digest()
   const before = replay(dir,version,hash)
   check(before.revision < 999999,'FULL')
-  const after = advance(before,change,dir)
+  const after = change?.kind==='restore' ? advance(before,change,dir) : applyRequest(before,change)
   const data = JSON.stringify({board:after,change,at:new Date().toISOString()}) + '\n'
   check(Buffer.byteLength(data) <= LIMIT,'SIZE')
   const code = hash.update(JSON.stringify(after)).digest('hex')

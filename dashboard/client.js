@@ -167,7 +167,23 @@ function boardTarget(status) {
   }
   return targets.length === 1 && /^v?\d+\.\d+\.\d+$/.test(targets[0]) ? targets[0].replace(/^v/, '') : null
 }
-if (typeof module !== 'undefined') module.exports = { emptyBoard, validateBoard, applyChange, boardTarget };
+// New requests only. Historical replay must keep the original transition rules.
+function applyRequest(board,change) {
+  const next=applyChange(board,change);
+  const seen=new Map();
+  for(const {kind,item} of change.kind==='batch'?change.item:[change]) {
+    if(kind!=='task' && kind!=='risk') continue;
+    const fields=kind==='task'?['title','criteria','design','depends']:['title','level','action','review'];
+    const terminal=kind==='task'?'done':'closed';
+    const prior=seen.get(item.id) || board[kind+'s'].filter(row=>row.id===item.id);
+    if(item.status===terminal && prior.some(row=>row.evidence.trim()===item.evidence.trim() &&
+      fields.some(field=>row[field]!==item[field]))) throw Error('STALE_EVIDENCE');
+    prior.push(item);
+    seen.set(item.id,prior);
+  }
+  return next;
+}
+if (typeof module !== 'undefined') module.exports = { emptyBoard, validateBoard, applyChange, applyRequest, boardTarget };
 
 return module.exports})()
 // cwd comes exclusively from the selected Session, never from product text.
@@ -224,6 +240,7 @@ async function readProduct(ctx, sessionId, cwd, relativePath) {
 
 // Client-only drafts. No persistent browser storage or host writes.
 const boardLabels = {
+  wbFresh:['请更新验证证据，或先改为未完成／未关闭状态。','Update the evidence or reopen this item first.'],
   wbDecision:['决策与评审','Decisions & reviews'],wbPendingReview:['待决定','Pending'],wbChanges:['需修改','Changes requested'],wbRecorded:['已记录','Recorded'],
   wbSubject:['关联对象','Linked item'],wbBasis:['意见及依据（待决定时可空）','Notes and basis (optional while pending)'],wbNeedBasis:['请填写意见及依据。','Add notes and a basis.'],
   wbDecisionHelp:['仅记录本版意见，不代表批准或签收。改动关联内容会重新打开已记录的评审。','Iteration notes only, not approval. Editing reviewed content reopens recorded reviews.'],
@@ -278,6 +295,7 @@ const wbDefaults = {
 }
 const wbErrors = {BATCH:'wbSize',TOO_LARGE:'wbSize',NO_CHANGE:'wbSame',DUPLICATE_ID:'wbDup',CYCLE:'wbCycle',DEPENDENCY:'wbWait',UNFINISHED_TASK:'wbUnfinished',EVIDENCE:'wbProof'}
 wbErrors.BASIS='wbNeedBasis'
+wbErrors.STALE_EVIDENCE='wbFresh'
 const wbCache = new Map()
 function wbSubjects(board){return [...board.requirements,...board.designs,...board.tasks,...board.risks]}
 function wbTrace(board,id){
@@ -300,7 +318,7 @@ function wbRequest(board,steps) {
 }
 function wbPreview(board,steps) {
   const change = wbRequest(board,steps)
-  return change ? boardModel.applyChange(board,change) : board
+  return change ? boardModel.applyRequest(board,change) : board
 }
 function wbStats(board) {
   const done=board.tasks.filter(row=>row.status==='done').length
@@ -577,15 +595,37 @@ Object.assign(boardLabels,{
   stRun:['运行自测','Run self-test'],stStop:['停止自测','Stop test'],stRetry:['重新自测','Run again'],
   stHint:['隔离样例 · 不保存、不上传，不检查视觉效果或真实写入。请保持页面在前台，超时可重试。','Isolated sample · no saves or uploads. Does not test appearance or real writes. Keep this tab active; retry on timeout.'],
   stReview:['评审关联与复议','Review links and reopening'],stRisk:['风险关闭与重开','Risk closure and reopening'],stRestore:['恢复预览与撤回','Restore preview and undo'],
+  stFlow:['范围、设计评审与任务证据','Scope, design review and task evidence'],
   stRunning:['运行中','Running'],stPassed:['通过','Passed'],stFailed:['失败','Failed'],stStopped:['已停止','Stopped'],stIdle:['未运行','Not run']
 })
-const trialGroups=['stReview','stRisk','stRestore']
+const trialGroups=['stReview','stRisk','stRestore','stFlow']
 function trialFixture(){
   const version='0.0.0'
   const change={version,base:0,kind:'requirement',item:{id:'PM-16',title:'Trial',priority:'P1',status:'open',expected:'A'}}
   const record={change,board:boardModel.applyChange(boardModel.emptyBoard(version),change),at:'2026-01-01T00:00:00.000Z'}
   return {record,root:'isolated-trial',editable:true,trialCache:new Map(),cacheKey:'sample',
     load:async path=>path==='.product/iterations/v0.0.0/board/000001.json'?JSON.stringify(record):null}
+}
+
+// The caller invalidates this run synchronously on stop, retry or unmount.
+function scheduleTrial(execute,progress,end,limit=20000){
+  const ctrl=new AbortController()
+  let start,deadline
+  function cancel(){
+    ctrl.abort();clearTimeout(start);clearTimeout(deadline)
+  }
+  function finish(key,code){
+    if(ctrl.signal.aborted)return
+    cancel();end(key,code)
+  }
+  deadline=setTimeout(()=>finish('stFailed','timeout'),limit)
+  start=setTimeout(async()=>{
+    try {
+      await execute(ctrl.signal,n=>{if(!ctrl.signal.aborted)progress(n)})
+      finish('stPassed')
+    } catch(e){finish('stFailed',/^[\w-]{1,30}$/.test(e?.message||'')?e.message:'control')}
+  },0)
+  return cancel
 }
 
 async function trialSteps(root,t,signal,progress){
@@ -633,13 +673,31 @@ async function trialSteps(root,t,signal,progress){
   await click('wbRisk','nav button');await click('wbRisk','button','+ '+t('wbNew')+' · ')
   for(const [k,v] of Object.entries({id:'RK-16',title:'Trial',owner:'QA',action:'check',review:'next',status:'closed'}))await fill(k,v)
   await reject('EVIDENCE');await fill('evidence','checked');await stage(1);await count('wbOpenRisks',0)
-  await card('RK-16');await click('wbEdit');await fill('status','open');await stage(2);await count('wbOpenRisks',1);await reset()
+  await card('RK-16');await click('wbEdit');await fill('level','R4');await reject('STALE_EVIDENCE')
+  await fill('status','open');await stage(2);await count('wbOpenRisks',1);await reset()
   guard();progress(2)
   await click('wbHistory','nav button');await fill('history','0')
   await expect(()=>find('.wb-notice p')?.textContent.includes('PM-16'),'diff')
   await click('wbRestore');await count('wbDraftCount',1);await click('wbUndo');await count('wbDraftCount',0)
   await click('wbRequirement','nav button');await card('PM-16')
   await expect(()=>find('header')?.textContent.includes('#1')&&!find('form'),'revision')
+  guard();progress(3)
+  await click('wbScope','nav button');await click('wbScope','button',t('wbNew')+' · ')
+  await fill('scope','C04');await stage(1);await expect(()=>find('.wb-entry')?.textContent==='C04','scope')
+  await click('wbDesign','nav button');await click('wbDesign','button','+ '+t('wbNew')+' · ')
+  await fill('id','D-16');await fill('requirement','PM-16');await fill('title','Plan');await fill('proposal','A');await stage(2)
+  await card('D-16');await click('wbStart');await fill('id','Q-D');await fill('owner','QA')
+  await fill('status','recorded');await fill('basis','reviewed');await stage(3);await count('wbQueue',0)
+  await click('wbDesign','nav button');await card('D-16');await click('wbEdit');await fill('proposal','B');await stage(4);await count('wbQueue',1)
+  await click('wbTask','nav button');await click('wbTask','button','+ '+t('wbNew')+' · ')
+  for(const [k,v] of Object.entries({id:'T-16',design:'D-16',title:'Task',owner:'QA',criteria:'B',status:'blocked'}))await fill(k,v)
+  await stage(5);await count('wbBlocked',1);await count('wbDone','0/1')
+  await card('T-16');await click('wbEdit');await fill('status','done');await reject('EVIDENCE')
+  await fill('evidence','B-tested');await stage(6);await count('wbBlocked',0);await count('wbDone','1/1')
+  await card('T-16');await click('wbEdit');await fill('criteria','C');await reject('STALE_EVIDENCE');await click('wbCancel')
+  await click('wbRequirement','nav button');await card('PM-16')
+  await expect(()=>['D-16','Q-D','T-16','B-tested'].every(id=>find('.wb-card .wb-notice')?.textContent.includes(id)),'flow')
+  await reset();await count('wbDone','0/0');await count('wbQueue',0)
 }
 
 function trialBoundary(){return class TrialBoundary extends React.Component {
@@ -649,7 +707,7 @@ function trialBoundary(){return class TrialBoundary extends React.Component {
   render(){return this.state.failed?null:this.props.children}
 }}
 function BoardSelfTest({t}){
-  const h=React.createElement, ref=React.useRef(null)
+  const h=React.createElement, ref=React.useRef(null),cancel=React.useRef(null)
   const [run,setRun]=React.useState(null)
   const [result,setResult]=React.useState({key:'stIdle',n:0})
   const start=()=>{
@@ -657,21 +715,19 @@ function BoardSelfTest({t}){
     setResult({key:'stRunning',n:0});setRun({fixture:trialFixture(),t,Boundary:trialBoundary()})
   }
   const end=(key,code='')=>{
+    cancel.current?.()
     setRun(null);setResult(prev=>({key,n:key==='stPassed'?trialGroups.length:prev.n,code}))
   }
   React.useEffect(()=>{
     if(!run)return
-    const ctrl=new AbortController()
-    const timer=setTimeout(()=>{
-      trialSteps(ref.current,run.t,ctrl.signal,n=>setResult({key:'stRunning',n})).then(
-        ()=>{if(!ctrl.signal.aborted)end('stPassed')},
-        e=>{if(!ctrl.signal.aborted)end('stFailed',/^[\w-]{1,30}$/.test(e.message)?e.message:'control')})
-    },0)
-    return ()=>{ctrl.abort();clearTimeout(timer);run.fixture.trialCache.clear()}
+    const stop=scheduleTrial((signal,progress)=>trialSteps(ref.current,run.t,signal,progress),
+      n=>setResult({key:'stRunning',n}),end)
+    cancel.current=stop
+    return ()=>{stop();cancel.current=null;run.fixture.trialCache.clear()}
   },[run])
   return h('section',{'aria-label':t('stRun')},
     h('div',{className:'wb-tools'},h('button',{type:'button',onClick:run?()=>end('stStopped'):start},t(run?'stStop':result.key==='stIdle'?'stRun':'stRetry')),
-      h('strong',{role:'status'},t(result.key),' · ',result.n,'/3',run||result.key==='stFailed'?' · '+t(trialGroups[result.n]):'',result.code?' · '+result.code:'')),
+      h('strong',{role:'status'},t(result.key),' · ',result.n,'/'+trialGroups.length,run||result.key==='stFailed'?' · '+t(trialGroups[result.n]):'',result.code?' · '+result.code:'')),
     h('small',null,t('stHint')),
     result.key!=='stIdle' && h('ol',null,trialGroups.map((name,i)=>h('li',{key:name},t(name),' · ',t(i<result.n?'stPassed':i===result.n?result.key:'stIdle')))),
     run && h('div',{hidden:true,ref,style:{display:'none'}},h(run.Boundary,{onFailure:()=>end('stFailed','render')},h(BoardView,{...run.fixture,t:run.t}))))

@@ -161,4 +161,20 @@ function boardTarget(status) {
   }
   return targets.length === 1 && /^v?\d+\.\d+\.\d+$/.test(targets[0]) ? targets[0].replace(/^v/, '') : null
 }
-if (typeof module !== 'undefined') module.exports = { emptyBoard, validateBoard, applyChange, boardTarget };
+// New requests only. Historical replay must keep the original transition rules.
+function applyRequest(board,change) {
+  const next=applyChange(board,change);
+  const seen=new Map();
+  for(const {kind,item} of change.kind==='batch'?change.item:[change]) {
+    if(kind!=='task' && kind!=='risk') continue;
+    const fields=kind==='task'?['title','criteria','design','depends']:['title','level','action','review'];
+    const terminal=kind==='task'?'done':'closed';
+    const prior=seen.get(item.id) || board[kind+'s'].filter(row=>row.id===item.id);
+    if(item.status===terminal && prior.some(row=>row.evidence.trim()===item.evidence.trim() &&
+      fields.some(field=>row[field]!==item[field]))) throw Error('STALE_EVIDENCE');
+    prior.push(item);
+    seen.set(item.id,prior);
+  }
+  return next;
+}
+if (typeof module !== 'undefined') module.exports = { emptyBoard, validateBoard, applyChange, applyRequest, boardTarget };
