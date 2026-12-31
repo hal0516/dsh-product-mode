@@ -51,3 +51,7 @@ Linux Git 2.25.1、Python 3.8.10、Node 24.22.3：`python3 -B migration_check_te
 ## 2026-12-31 V2.5 升版后复验与源码同步
 
 V2.5 升版（D-019）后，发行检查 pins 更新到 2.5.0（dashboard/package.json `c4c6400b…`、client.js `b0fa8be4…`、V2.md `0b9a221c…`），`expected.dashboard` 2.5.0，发行检查回归 5/5，source/copy 预检 12/12，演练副本 `/root/pm26-v25-rehearsal`。迁移检查 8/8、资产盘点 7/7、完整回归 164 passed（含 V2.7 32 项）。源码已提交并同步 GitHub（D-020，`cc11104`/`9266f2c`，敏感扫描无命中）。剩余：真实第二环境、干净安装、真实宿主回退、完整资产备份、正式发行与发布授权；V2.6 面板真页未验。
+
+## 2026-12-31 D-021 与面板真页 E4
+
+D-021：完整备份 `/root/backups/pm26-full-backup-20261231.tar.gz`（137MB，`dea36846…`）；本机隔离目录独立安装预检 12/12、board-cli 独立运行 revision 0；V2.5 发行归档 `/root/pm26-v25-release/product-mode-2.5.0.tar.gz`（12 文件，`75698406…`）。面板真页：综合候选（`candidate:true`，194444 字节，`32a92d55…`）临时切换后，真实页面出现「全项目迁移 · 手动元数据预检」（MigrationPanel）、「下一步 · 阶段、审批、中断、反馈与调度（本机只读） · 2.6.0」（ReviewPanel）、「质量与复测 · 2.6.0」、团队监控 2.6.0 及 PM-33～37 需求；核对后回退 V2.5（`b0fa8be4…`），浏览器干净退出。面板真实加载与渲染通过；面板内实际迁移/审批交互未点击执行。真实宿主安装、跨机恢复仍未验。
