@@ -150,3 +150,9 @@
 - 用户指出 README 应面向用户。已把 README 重写为安装、快速开始、包含什么、文档与使用须知；开发构建/回归命令、目录与版本发布约定、迁移校验细节移至 `docs/DEVELOPMENT.md`（不在根 `package.json` 的 `files` 内，不进入安装包）。
 - 核验：产品概览读取当前会话工作目录的 `.product/`，不读插件包；GitHub 安装包实测 8 个文件，不含 `.product/`。插件详情仍回退显示包内 README（现为用户向）。
 - GitHub 上尚无 Release；`v2.8.0` tag 已更新到包含本次文档改动的最新 main 提交。
+
+## D-031 · 2026-12-31 · V2.8.0 正式发布（GitHub Release）
+
+- 用户授权安装 gh CLI 并提供访问令牌（gh v2.108.0 安装到 ~/.local/bin，已登录 hal0516）。
+- 已创建公开 GitHub Release：https://github.com/hal0516/dsh-product-mode/releases/tag/v2.8.0 （标题 Product Mode 2.8.0，非草稿、非预发布），tag v2.8.0；附件 `product-mode-2.8.0.tar.gz` 92480 字节，SHA-256 `441945f7…` 与本地归档一致。
+- 未验项保持（真实「添加插件」对话框点击安装、旧本地两包切换与重复行、跨机/干净安装/回滚），R-015 仍开放。

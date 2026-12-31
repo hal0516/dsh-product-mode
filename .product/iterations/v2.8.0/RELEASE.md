@@ -1,5 +1,7 @@
 # Product Mode 2.8.0 · 2026-12-31 正式发布说明
 
+已发布：https://github.com/hal0516/dsh-product-mode/releases/tag/v2.8.0 （2026-12-31，D-031；附件 `product-mode-2.8.0.tar.gz`）。
+
 D-026 立项、D-028 本机签收（接受未验项）、D-029 升版与发布准备。工作台 2.8.0（综合构建 `32a92d555e6a5b01a9690c59591c16ff8bbf66900774d32ba265992b3d25a6e4`，194444 字节），根 bundle `@local/product-dashboard 2.8.0`，独立预设 1.0.0。
 
 ## 安装
