@@ -125,3 +125,9 @@
 - 事实：DSH 插件管理器接受 Git 规格，但只有含 `dsh.bundle` 并加入 profile bundles 的包才作为插件层加载；仓库根当时无 `package.json`，pnpm 安装 `github:hal0516/dsh-product-mode` 得到占位包 `@hal0516/dsh-product-mode 0.0.0`（无 `dsh.bundle`），预设与工作台不会加载。`#path:/preset`、`#path:/dashboard` 子目录规格实测可装，但需两次输入，不作主路径。
 - 决定与方案：根 `package.json` 作为单一 DSH bundle，`dsh.bundle.patch` 复用 `preset/cordis.patch.yml` 与 `dashboard/cordis.patch.yml`；包名沿用 `@local/product-dashboard` 以匹配 `dashboard/client.js` 内写死的客户端模块 id；`exports["./client"]` 指向 `dashboard/client.js`，新增根 `index.mjs` 提供空 `apply`；不写 `"type":"module"`。保留现有本地两包安装，文档二选一，切换前移除旧包。发行清单仍为 12 文件（D-025），本版不改 V2.md（避免改变已记录的 2.7.0 归档摘要）。
 - 未决：真实 GitHub 地址安装与切换的 E4 需提交并推送到公开 main 后验证（另行授权）；提交、推送、发布未执行。
+
+## D-027 · 2026-12-31 · 授权提交推送与 GitHub 安装验证
+
+- 用户授权提交并推送当前全部改动（2.7.0 升版与发行准备、V2.8.0 根 bundle、记录与测试）到公开 main，不发布、不创建 release。推送 `21c7e0f`（`9b82365..21c7e0f`）。
+- 推送前核对 GitHub 官方 Ed25519 指纹（SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU）后写入 known_hosts，SSH 认证为 hal0516；按 D-005 使用隐私邮箱身份，未改全局配置。
+- GitHub 地址安装（E3，临时目录 `pnpm add github:hal0516/dsh-product-mode`）得到 `@local/product-dashboard 2.7.0`，含 `dsh.bundle` 双补丁、客户端 194444 字节与 host 入口。E4：待用户在 DSH「添加插件」移除旧本地两包后输入 `https://github.com/hal0516/dsh-product-mode` 实测；未验证前不关闭 R-015。
