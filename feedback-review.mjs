@@ -100,6 +100,7 @@ export function feedbackBatch(historiesText,indexText,now){
     const {origin,events}=history,{items,risks,feedback,at}=origin.opening
     const edges=list=>list.map(x=>[x.id,[...(x.dependsOn??[])].sort()]).sort(([a],[b])=>a<b?-1:a>b?1:0)
     check(hash([edges(items),edges(risks)])===graph,'GRAPH')
+    check(!originals.has(origin.evidence),'SHARED_EVIDENCE')
     originals.add(origin.evidence);originals.add(feedback.summary.trim())
     let latestIssue=at,fixAt=-1,passes=[]
     const failures=[]

@@ -47,3 +47,7 @@ Linux Git 2.25.1、Python 3.8.10、Node 24.22.3：`python3 -B migration_check_te
 - PM-35：12 项不含 migration-check.py 和 asset-inventory.py，不能假设独立安装有外层保护。正式来源确定后再核清单和目标依赖。
 - PM-36：本根 `python3 -IB migration-check.py preview --trusted-root "$PWD"` 36 个已提交文件、17 项待核工作区、42 项未跟踪，正确拒绝完整备份结论。未导出。
 - PM-37：独立 E1 复核发现 root_digest 只基于绝对路径；异机同路径同样会被 same_root 拒绝。保持拒绝，不靠声明换机跳过保护；当前只支持不同绝对路径的新目标。迁移负责人在跨机前另验目标独立性、分支清单、权限重建、构建与切回，未经验证不替换源。
+
+## 2026-12-31 V2.5 升版后复验与源码同步
+
+V2.5 升版（D-019）后，发行检查 pins 更新到 2.5.0（dashboard/package.json `c4c6400b…`、client.js `b0fa8be4…`、V2.md `0b9a221c…`），`expected.dashboard` 2.5.0，发行检查回归 5/5，source/copy 预检 12/12，演练副本 `/root/pm26-v25-rehearsal`。迁移检查 8/8、资产盘点 7/7、完整回归 164 passed（含 V2.7 32 项）。源码已提交并同步 GitHub（D-020，`cc11104`/`9266f2c`，敏感扫描无命中）。剩余：真实第二环境、干净安装、真实宿主回退、完整资产备份、正式发行与发布授权；V2.6 面板真页未验。

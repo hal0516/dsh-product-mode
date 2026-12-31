@@ -105,7 +105,7 @@ test('feedback cannot mix types, unblock or silently drop risks',()=>{
   assert.deepEqual(feedbackReopen(report).reopened,[{id:'A',from:'passed',to:'open',reason:'F',actor:'qa',at:12}])
 })
 test('candidate review request and five data paths only, never installed',()=>{
-  const c=compose({candidate:true}),live=compose()
+  const c=compose({candidate:true}),live=compose({candidate:'2.5.0'})
   assert.equal(live,readFileSync(new URL('dashboard/client.js',import.meta.url),'utf8'))
   assert.ok(!live.includes('ReviewPanel')&&c.includes('!hostId && data.definition && selected && h(ReviewPanel'))
   const end=c.indexOf('function ReviewPanel'),start=c.indexOf('function migrationIntent')

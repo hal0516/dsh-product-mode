@@ -91,6 +91,9 @@ test('PM-41 cross-incident implementers, runs and evidence cannot certify a grou
     const d=incident('F4');d.events[1].evidence=proof
     assert.throws(()=>batch([d,a]),/SHARED_EVIDENCE/)
   }
+  // opening↔opening：同一份开案证据不能开启两个事故。
+  const e=incident('F5');e.origin.evidence=a.origin.evidence
+  assert.throws(()=>batch([e,a]),/SHARED_EVIDENCE/)
 })
 test('PM-41 requires both checks per affected object without releasing any blockers',()=>{
   const f=fixture();assert.equal(f.read().missing.length,6)
