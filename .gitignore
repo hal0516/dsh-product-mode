@@ -21,3 +21,5 @@ __pycache__/
 *.log
 .DS_Store
 .product/iterations/*/board/.pending-*
+.product/iterations/*/dispatch-local/
+.product/iterations/*/quality-local/

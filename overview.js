@@ -233,7 +233,7 @@ function Iterations({ctx,sessionId,cwd,hostId,data,t}) {
       target && selected!==target && h('button',{type:'button',onClick:()=>select(target)},t('returnTarget'))),
     notice && h('small',{role:'status'},t(notice),index?.failed && h('button',{type:'button',onClick:()=>{setIndex(null);retry(i=>i+1)}},t('retry'))),
     selected && selected!==target && h('small',null,t('browsing')),
-    selected && h(Workbench,{key:`board:${selected}`,version:selected,root:cwd,load,t,
+    selected && h(Workbench,{key:`board:${selected}`,version:selected,root:cwd,load,t,ctx,sessionId,
       editable:selected===boardModel.boardTarget(data.status||'') && !!data.definition && !!data.plan && !hostId,
       cacheKey:JSON.stringify([sessionId,hostId,cwd,selected]),plan:selected===target?data.plan:null}),
     h(IterationPlan,{key:selected,version:selected,initial:!selected||selected===target?data:null,load,t}))

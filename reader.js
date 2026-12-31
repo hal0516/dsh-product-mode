@@ -1,8 +1,9 @@
 // cwd comes exclusively from the selected Session, never from product text.
 async function readProduct(ctx, sessionId, cwd, relativePath) {
   const root = typeof cwd === 'string' ? cwd : cwd?.path
-  const listing = relativePath === '.product/iterations' || /^\.product\/iterations\/v\d+\.\d+\.\d+\/board$/.test(relativePath)
-  const allowed = /^\.product\/(?:(?:PRODUCT|STATUS|RISKS|QUALITY|ROADMAP|DECISIONS)\.md|iterations\/v\d+\.\d+\.\d+\/(?:PLAN\.md|board\/\d{6}\.json))$/
+  const listing = relativePath === '.product/iterations' || /^\.product\/iterations\/v\d+\.\d+\.\d+\/(?:board|dispatch-local\/runs)$/.test(relativePath)
+  const allowed = /^\.product\/(?:(?:PRODUCT|STATUS|RISKS|QUALITY|ROADMAP|DECISIONS)\.md|iterations\/v\d+\.\d+\.\d+\/(?:PLAN\.md|(?:board|dispatch-local\/runs)\/\d{6}\.json))$/
+  if(cwd?.hostId && typeof relativePath==='string' && relativePath.includes('/dispatch-local/'))throw Error('invalid-product-location')
   if (!sessionId || !root || !/^(?:\/|[A-Za-z]:[\\/]|\\\\)/.test(root) ||
       root.includes('\0') || /(?:^|[\\/])\.\.(?:[\\/]|$)/.test(root) ||
       typeof relativePath !== 'string' || (!listing && !allowed.test(relativePath))) {

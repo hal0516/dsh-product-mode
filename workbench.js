@@ -211,7 +211,7 @@ function BoardHistory({load,board,t,restore}) {
       h('pre',null,JSON.stringify(entry,null,2))))
 }
 
-function BoardView({record,t,load,cacheKey,editable,plan,root,trialCache}) {
+function BoardView({record,t,load,cacheKey,editable,plan,root,trialCache,ctx,sessionId}) {
   const h=React.createElement
   const cache=trialCache||wbCache
   const base=record.board
@@ -301,6 +301,8 @@ function BoardView({record,t,load,cacheKey,editable,plan,root,trialCache}) {
     h('header',null,h('strong',null,t('wb'),' · ',base.version),h('small',null,t('wbRev'),' #',base.revision)),
     h('small',null,t(editable?'wbMode':'wbRead')),
     state.saved && h('p',{role:'status'},t('wbSaved')),
+    !trialCache && editable && h(TeamPlanner,{key:JSON.stringify([root,base.version,base.revision]),base,root,t,ctx,busy:!!(draft||editor||stale)}),
+    !trialCache && editable && h(TeamMonitor,{key:cacheKey,base,root,t,ctx,sessionId,load,busy:!!(draft||editor||stale)}),
     h('small',null,t(steps.length&&!stale?'wbDraftView':'wbStatsHint')),
     h('div',{className:'wb-stats','aria-live':'polite'},panel('wbDone',`${stats.done}/${board.tasks.length}`),panel('wbBlocked',stats.blocked),panel('wbOpenRisks',stats.open),panel('wbQueue',stats.pending),panel('wbDraftCount',steps.length+(restore!==null?1:0))),
     (stats.high||wbStats(base).high) && h('p',{role:'status',className:'wb-notice'},t('wbGate')),
@@ -341,6 +343,8 @@ const wbStyles=`
 .wb-form{grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr))}
 .wb-wide{grid-column:1/-1}
 .pm-board label{display:grid;gap:5px;min-width:0;font-size:13px}
+.pm-board .tp-choice{display:flex;align-items:center;padding-block:8px;overflow-wrap:anywhere}
+.pm-board .tp-choice input{width:auto;flex:none}
 .pm-board :is(input,select,textarea){width:100%;min-width:0;box-sizing:border-box;font:inherit;color:inherit;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);padding:8px;border-radius:8px;resize:vertical}
 .pm-board :is(input,select,textarea,button):focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
 .pm-board pre{max-height:360px;overflow:auto;font:13px/1.6 monospace}
