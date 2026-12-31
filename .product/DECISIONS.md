@@ -144,3 +144,9 @@
 - 文档：新增 `docs/USAGE.md`（安装、产品初始化、工作方式、迭代记录、工作台、本地工具、迁移、限制、版本速览）。
 - 发行：`.product/releases/product-mode-2.8.0.tar.gz` `441945f7…`，92480 字节，12 文件；source/copy 预检 12/12；回归 167/167。
 - 待办：推送 `v2.8.0` tag 与创建 GitHub Release（本环境无 API 凭据，Release 页面由用户在网页创建或另行授权方式）；真实对话框安装等待用户实测。
+
+## D-030 · 2026-12-31 · README 面向用户与文档分层
+
+- 用户指出 README 应面向用户。已把 README 重写为安装、快速开始、包含什么、文档与使用须知；开发构建/回归命令、目录与版本发布约定、迁移校验细节移至 `docs/DEVELOPMENT.md`（不在根 `package.json` 的 `files` 内，不进入安装包）。
+- 核验：产品概览读取当前会话工作目录的 `.product/`，不读插件包；GitHub 安装包实测 8 个文件，不含 `.product/`。插件详情仍回退显示包内 README（现为用户向）。
+- GitHub 上尚无 Release；`v2.8.0` tag 移至包含本次文档的提交（1693a6bfa2fba7fc528664e339e4bd7c896e9f38）。
