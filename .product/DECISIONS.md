@@ -90,3 +90,7 @@
 ## D-019 · 2026-12-31 · 本机升版至 2.5.0 并推进 V2.6
 
 用户签收 V2.5（D-018）后要求升级至 V2.5 并继续推进 V2.6。工作台包升为 2.5.0：dashboard/package.json 版本 2.4.0→2.5.0，client.js 替换为候选 `b0fa8be4…`（160755 字节），V2.md 标题与说明更新；独立预设保持 1.0.0。升级前备份旧字节（client.js `54b47988…`、package.json、V2.md 至 `/tmp/pm25-live-XMx1mI/rollback/`）。目标切换至 2.6.0。未提交、推送、发布；升级不等于发布。
+
+## D-020 · 2026-12-31 · 授权提交并同步 GitHub
+
+用户授权本地 commit 并同步 GitHub。提交 `cc11104`（73 文件，+8249/−40）到 hal0516/dsh-product-mode 的 main，含 V2.5 质量工具与签收升版、V2.6 发布迁移工具、V2.7 反馈路由预研（暂停未验证）、v2.4.0～v2.7.0 治理记录。敏感扫描无命中；.gitignore 排除凭据与 dispatch-local/quality-local 运行台账。GitHub SSH 主机指纹核对官方后加入 known_hosts，`ssh -T` 认证为 hal0516。仍不发布，真实发布、换机与干净安装另授权。
