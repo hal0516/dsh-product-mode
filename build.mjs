@@ -40,5 +40,5 @@ export function compose({candidate=false}={}){
 }
 if(import.meta.main){
   if(process.argv.length!==2)throw Error('No arguments. Use compose({candidate:true}) for in-memory validation.')
-  writeFileSync(new URL('dashboard/client.js',import.meta.url),compose())
+  writeFileSync(new URL('dashboard/client.js',import.meta.url),compose({candidate:true}))
 }

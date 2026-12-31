@@ -1868,6 +1868,399 @@ function QualityPanel({version,root,load,t,busy,editable}){
     ))
 }
 
+// The panel cannot run Git or write project files. No raw response text is rendered as markup.
+function migrationIntent(root,purpose){
+  if(typeof root!=='string'||!root.startsWith('/')||root.length>800||/[\p{Cc}\p{Cf}]/u.test(root)||
+    root.slice(1).split('/').some(p=>!p||p==='.'||p==='..')||!['inventory','export','restore'].includes(purpose))throw Error('LOCATION')
+  return {kind:'migration.preview.v1',id:globalThis.crypto.randomUUID(),root,purpose}
+}
+function migrationSummary(request,text){
+  const check=ok=>{if(!ok)throw Error('REPORT')}
+  const exact=(x,keys)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k))
+  const counts=(row,fields)=>exact(row,fields)&&fields.every(k=>Number.isSafeInteger(row[k])&&row[k]>=0)
+  check(typeof text==='string'&&text.length<=16384)
+  const r=JSON.parse(text)
+  if(typeof r?.error==='string')throw Error('REFUSED')
+  if(r?.kind==='migration.summary.v1'&&(r.id!==request.id||r.purpose!==request.purpose))throw Error('STALE')
+  check(exact(r,['kind','id','purpose','git','categories','risks','blockers','complete_backup','authorized','executed']))
+  check(r.kind==='migration.summary.v1'&&r.id===request.id&&r.purpose===request.purpose&&
+    r.complete_backup===false&&r.authorized===false&&r.executed===false)
+  const {dirty_or_uncertain:dirty,...g}=r.git
+  check(counts(g,['committed','staged','worktree_review','untracked','ignored'])&&dirty===!!(g.staged||g.worktree_review||g.untracked))
+  check(counts(r.risks,['head_risk','sensitive','links','special','gitlinks']))
+  const names=['source_or_other','product_records','attachments']
+  check(exact(r.categories,names)&&names.every(n=>counts(r.categories[n],['head','workspace','excluded','review','local_changes'])))
+  check(names.reduce((sum,n)=>sum+r.categories[n].head,0)===g.committed)
+  check(Array.isArray(r.blockers)&&new Set(r.blockers).size===r.blockers.length&&r.blockers.every(b=>
+    ['dirty_or_uncertain','missing_committed_branch_or_product','unsafe_tracked_entries','partial_history','unsupported_branch'].includes(b)))
+  check(r.blockers.includes('dirty_or_uncertain')===dirty&&(!r.risks.head_risk||r.blockers.includes('unsafe_tracked_entries')))
+  return r
+}
+Object.assign(boardLabels,{
+  mgTitle:['全项目迁移 · 手动元数据预检','Project migration · Manual metadata check'],mgPurpose:['检查用途','Purpose'],
+  mg_inventory:['盘点工作区','Inventory workspace'],mg_export:['导出前检查','Before export'],mg_restore:['恢复后盘点（不比对）','Post-restore inventory (not comparison)'],
+  mgSteps:['三种用途均只盘点相同元数据，不自动发送。① 生成完整请求交给可信本地会话，由会话独立核根后执行 handoff。② 粘回该次摘要。刷新、切换用途或重新生成会清空并更换请求。','All modes inventory the same metadata. Nothing is sent automatically. 1. Give the full request to a trusted local session for independent root verification and handoff. 2. Paste its summary. Refresh, mode changes and regeneration reset the request.'],
+  mgRefused:['预检工具拒绝处理。请在本地核对根目录和工具诊断，未采纳此结果。','Tool refused the check. Review root and diagnostics locally. Result not used.'],
+  mgStale:['摘要不属于本次请求或用途，未采纳。','Summary belongs to a different request or purpose. Not used.'],
+  mgScope:['检查当前项目整个工作区，不限所选迭代。迁移包只含当前分支及其可达历史；不含未提交、未跟踪、忽略的本地改动。不是完整备份。','Checks the whole project, not just this iteration. Transfer covers the current branch and reachable history, not uncommitted, untracked or ignored changes. Not a full backup.'],
+  mgBefore:['先核对历史中的隐私和附件。另行授权后才能导出至仓库外的新文件。','Review privacy and attachments throughout history. Export only to a new file outside the repository after separate approval.'],
+  mgAfter:['仅在已恢复的新根盘点。须另核原始清单、分支、提交和文件字节，重新验证工具和权限。失败保留现场，切回原项目。','Inventory an already restored root. Compare source manifest, branch, commit and bytes separately. Recheck tools and permissions. Preserve failures and return to the original project.'],
+  mgMake:['生成只读请求','Prepare read-only request'],mgRequest:['交给本地产品会话核对根目录并预检（含本机路径，不要公开）','Local session request: verify the root before preview (contains a private path)'],
+  mgResponse:['本次预检摘要 JSON','Preview summary JSON'],mgShow:['核对摘要格式','Check summary format'],
+  mgInvalid:['摘要格式、统计或请求不符，请核对原始输出。','Invalid summary, counts or request. Check original output.'],mgLocation:['无法生成本地 Linux 请求，请核对根目录与浏览器环境。','Cannot prepare local Linux request. Check root and browser support.'],
+  mgDisclaimer:['仅为传入的元数据快照，不认证来源、时效或内容。即使没有阻断提示也不代表可导出。未执行迁移，未授权。','Supplied metadata only. Origin, freshness and content unverified. No blockers does not mean ready to export. No migration or authorization.'],
+  mg_source_or_other:['源码及其他','Source and other'],mg_product_records:['产品记录','Product records'],mg_attachments:['附件','Attachments'],
+  mgCounts:['已提交 / 工作区 / 本地变动 / 待核 / 排除或风险（列可重叠）','Committed / Workspace / Local changes / Review / Excluded or risky (may overlap)'],
+  mgLocal:['暂存差异 / 工作区待核 / 未跟踪 / 忽略','Staged / Workspace review / Untracked / Ignored'],
+  mgRisk:['风险计数（可能重叠）：敏感路径 / 链接 / 特殊文件 / 子模块','Risk counts (may overlap): Sensitive paths / Links / Special files / Submodules'],
+  mg_dirty_or_uncertain:['工作区有变更或不确定项，暂停导出。','Workspace changed or uncertain. Hold export.'],
+  mg_missing_committed_branch_or_product:['缺少已提交分支或产品记录。','Missing committed branch or product records.'],
+  mg_unsafe_tracked_entries:['提交树含风险项，不能靠忽略文件移除。','Risk in committed tree. Ignore rules cannot remove it.'],
+  mg_unsupported_branch:['分支名无法由现用迁移工具无损处理，停止迁移。','Branch name cannot round-trip through the current tool. Stop migration.'],
+  mg_partial_history:['历史不完整或有替换，停止迁移。','Partial or rewritten history. Stop migration.']
+})
+function MigrationPanel({root,t}){
+  const h=React.createElement,[mode,select]=React.useState('inventory'),[request,set]=React.useState(null)
+  const [text,edit]=React.useState(''),[result,show]=React.useState(null)
+  const clear=()=>{edit('');show(null);set(null)}
+  function prepare(){clear();try{set(migrationIntent(root,mode))}catch{show({error:'mgLocation'})}}
+  function display(){try{show(migrationSummary(request,text))}catch(e){show({error:e.message==='REFUSED'?'mgRefused':e.message==='STALE'?'mgStale':'mgInvalid'})}}
+  const box={display:'block',width:'100%',boxSizing:'border-box',background:'var(--dsw-alias-bg-layer-1)',color:'inherit',border:'1px solid var(--dsw-alias-border-l2)'}
+  const g=result?.git,r=result?.risks
+  return h('details',{style:{overflowWrap:'anywhere'}},h('summary',null,t('mgTitle')),h('p',null,t('mgScope')),
+    h('label',{className:'pm-picker'},t('mgPurpose'),h('select',{value:mode,onChange:e=>{clear();select(e.target.value)}},['inventory','export','restore'].map(k=>h('option',{key:k,value:k},t('mg_'+k))))),
+    mode!=='inventory'&&h('p',null,t(mode==='export'?'mgBefore':'mgAfter')),
+    h('p',null,t('mgSteps')),h('button',{type:'button',onClick:prepare},t('mgMake')),
+    request&&h(React.Fragment,null,h('label',null,t('mgRequest'),h('textarea',{style:box,rows:4,readOnly:true,value:JSON.stringify(request),onFocus:e=>e.target.select()})),
+      h('label',null,t('mgResponse'),h('textarea',{style:box,rows:4,value:text,maxLength:16384,onChange:e=>{edit(e.target.value);show(null)}})),
+      h('button',{type:'button',disabled:!text.trim(),onClick:display},t('mgShow'))),
+    result?.error&&h('p',{role:'alert'},t(result.error)),g&&h('section',{'aria-live':'polite'},h('strong',null,t('mgDisclaimer')),
+      result.blockers.map(b=>h('p',{key:b,role:'alert'},t('mg_'+b))),h('p',null,t('mgLocal'),' · ',[g.staged,g.worktree_review,g.untracked,g.ignored].join(' / ')),
+      h('p',null,t('mgRisk'),' · ',[r.sensitive,r.links,r.special,r.gitlinks].join(' / ')),h('strong',null,t('mgCounts')),
+      Object.entries(result.categories).map(([name,c])=>h('p',{key:name},t('mg_'+name),' · ',[c.head,c.workspace,c.local_changes,c.review,c.excluded].join(' / ')))))
+}
+
+const reviewRules=(()=>{const module={exports:{}};
+// Pure V2.7 guardrails. These functions describe safe choices; they never run,
+// approve, resend, or mutate a product record.
+const check=(ok,code)=>{if(!ok)throw Error(code)}
+const key=v=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(v)
+const digest=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v)
+const modes=new Set(['guided','collaborative','autonomous'])
+const plain=v=>v&&typeof v==='object'&&!Array.isArray(v)&&(Object.getPrototypeOf(v)===Object.prototype||Object.getPrototypeOf(v)===null)
+const evidence=e=>plain(e)&&key(e.id)&&key(e.kind)&&typeof e.summary==='string'&&e.summary.length>0&&e.summary.trim()===e.summary&&e.summary.length<=500&&Number.isInteger(e.level)&&e.level>=0&&e.level<=5
+
+// Copy JSON data only. Never consult inherited fields, getters or array callbacks.
+function snapshot(value,depth=0){
+  check(depth<8,'INPUT')
+  if(Array.isArray(value)){
+    check(depth>0&&Object.getPrototypeOf(value)===Array.prototype&&value.length<=2000,'INPUT')
+    const out=[]
+    for(let i=0;i<value.length;i++){
+      const d=Object.getOwnPropertyDescriptor(value,i)
+      check(d&&Object.hasOwn(d,'value'),'INPUT')
+      out.push(snapshot(d.value,depth+1))
+    }
+    return out
+  }
+  if(depth&&(value===null||['string','boolean','number'].includes(typeof value)))return value
+  check(plain(value),'INPUT')
+  const out=Object.create(null)
+  for(const k of Object.keys(value)){
+    const d=Object.getOwnPropertyDescriptor(value,k)
+    check(Object.hasOwn(d,'value'),'INPUT')
+    out[k]=snapshot(d.value,depth+1)
+  }
+  return out
+}
+function stageGate(input){
+  input=snapshot(input)
+  const {version,baseline,mode,stage,requirements,risks,proofs=[],signed=false}=input||{}
+  check(key(version)&&/^\d+\.\d+\.\d+$/.test(version)&&digest(baseline)&&modes.has(mode)&&['design','test','review','acceptance','release'].includes(stage),'INPUT')
+  check(Array.isArray(requirements)&&requirements.length>0&&requirements.every((r,i)=>Object.hasOwn(requirements,i)&&plain(r)&&key(r.id)&&['pass','blocked','pending'].includes(r.status)),'REQUIREMENTS')
+  check(Array.isArray(risks)&&risks.every((r,i)=>Object.hasOwn(risks,i)&&plain(r)&&key(r.id)&&['R1','R2','R3','R4'].includes(r.level)&&['open','accepted','closed'].includes(r.status)),'RISKS')
+  check(Array.isArray(proofs)&&proofs.length>0&&proofs.every((e,i)=>Object.hasOwn(proofs,i)&&evidence(e)),'PROOFS')
+  for(const rows of [requirements,risks,proofs])check(new Set(rows.map(x=>x.id)).size===rows.length,'DUPLICATE_ID')
+  const missing=requirements.filter(r=>r.status!=='pass').map(r=>`requirement:${r.id}`)
+  const kinds=['statement','static','test','integration','end-to-end','observation']
+  const stages=['design','test','review','acceptance','release']
+  const required=stages.slice(0,stages.indexOf(stage)+1)
+  for(const p of proofs)check(kinds[p.level]===p.kind&&p.baseline===baseline&&p.version===version&&required.includes(p.stage)&&requirements.some(r=>r.id===p.requirement),'PROOFS')
+  const developers=proofs.filter(p=>p.stage==='test').map(p=>p.actor)
+  for(const r of requirements){
+    const rows=proofs.filter(p=>p.requirement===r.id)
+    for(const s of required){
+      const minimum=s==='acceptance'||s==='release'?4:2
+      if(!rows.some(p=>p.stage===s&&p.level>=minimum))missing.push(`uncovered:${r.id}:${s}`)
+    }
+    if(required.includes('review')){
+      if(!developers.every(key)||!rows.some(p=>p.stage==='review'&&key(p.actor)&&!developers.includes(p.actor)))missing.push('independent-review:'+r.id)
+    }
+  }
+  const openRisks=risks.filter(r=>r.status!=='closed').map(r=>`risk:${r.id}`)
+  const insufficient=proofs.filter(p=>p.level<2).map(p=>`evidence:${p.id}`)
+  const blockers=[...missing,...openRisks,...insufficient]
+  if(signed||['acceptance','release'].includes(stage))blockers.push('user-signoff-required')
+  if(mode==='collaborative'&&stage==='design')blockers.push('design-confirmation-required')
+  const canAdvance=!blockers.length&&mode!=='guided'
+  if(!blockers.length&&mode==='guided')blockers.push('guided-confirmation-required')
+  return {version,baseline,mode,stage,canAdvance,blockers,next:canAdvance?'review-next-stage':(blockers[0]==='guided-confirmation-required'?'await-user-confirmation':'resolve-blockers'),signed:false,
+    reason:canAdvance?'all-declared-conditions-met':'missing-required-evidence',authorized:false}
+}
+
+function approvalCheck(input){
+  input=snapshot(input)
+  check(key(input.version)&&digest(input.preview)&&input.issuedAt>=0,'INPUT')
+  const {id,action,root,version,baseline,permission,revision,issuedAt,expiresAt,now,used,current}=input||{}
+  check(key(id)&&key(action)&&typeof root==='string'&&/^\/(?:[^/]+\/)*[^/]+$/.test(root)&&!root.includes('..')&&/^\d+\.\d+\.\d+$/.test(version)&&digest(baseline)&&
+    key(permission)&&Number.isSafeInteger(revision)&&revision>=0&&[issuedAt,expiresAt,now].every(Number.isSafeInteger)&&typeof used==='boolean'&&plain(current),'INPUT')
+  const reasons=[]
+  check(key(current.action),'INPUT')
+  check(!/[\p{Cc}\p{Cf}]/u.test(root)&&!root.split('/').includes('.'),'INPUT')
+  for(const k of ['id','preview','root','version','baseline','permission','revision','action'])if(current[k]!==input[k])reasons.push('scope-changed')
+  if(now<issuedAt||now>=expiresAt)reasons.push('expired')
+  if(used)reasons.push('already-used')
+  if(!['read','preview','write-request'].includes(action))reasons.push('unsupported-action')
+  return {id,valid:reasons.length===0,reasons,authorized:false,consumed:false,
+    scope:{id,preview:input.preview,action,root,version,baseline,permission,revision},requiresReapproval:reasons.length>0}
+}
+
+function reconcile(input){
+  input=snapshot(input)
+  const {plan,board,receipts,runs,host}=input||{}
+  // An explicitly empty log is a diagnosable gap, never a completed round.
+  const rows=(xs,field)=>Array.isArray(xs)&&xs.every(x=>plain(x)&&key(x[field]))
+  check(digest(input.head)&&rows(plan,'id')&&plan.length&&rows(board,'task')&&board.length&&rows(receipts,'id')&&rows(runs,'id')&&plain(host),'INPUT')
+  check(new Set(plan.map(x=>x.id)).size===plan.length&&new Set(board.map(x=>x.task)).size===board.length&&new Set(receipts.map(x=>x.id)).size===receipts.length&&new Set(runs.map(x=>x.id)).size===runs.length,'DUPLICATE_ID')
+  const diffs=[]
+  const add=(type,id,detail)=>diffs.push({type,id:key(id)?id:'unknown',detail})
+  const p=new Set(plan.filter(x=>key(x?.id)).map(x=>x.id)),b=new Set(board.filter(x=>key(x?.task)).map(x=>x.task))
+  for(const id of p)if(!b.has(id))add('plan-not-in-board',id,'missing-board-task')
+  for(const id of b)if(!p.has(id))add('board-not-in-plan',id,'unplanned-task')
+  for(const r of receipts){if(!['received','started','failed','completed'].includes(r.state)||!key(r.task)||!p.has(r.task))add('invalid-receipt',r?.id,'unknown-state-or-task')}
+  for(const run of runs){if(!['reserved','running','stopped','completed'].includes(run.state)||!key(run.task)||!p.has(run.task)||!b.has(run.task))add('invalid-run',run?.id,'unknown-state-or-task')}
+  // One normalized round only. Multiple attempts require manual review.
+  for(const task of p){
+    const rs=receipts.filter(x=>x.task===task),xs=runs.filter(x=>x.task===task)
+    for(const list of [rs,xs]){
+      const failed=list.filter(x=>x.state==='failed')
+      if(failed.length>=2)add('stop-path',task,'repeated-failure')
+    }
+    const [r]=rs,[x]=xs
+    if(!r)add('missing-receipt',task,'check-original-request-do-not-resend')
+    if(!x)add('missing-run',task,'check-original-parent-and-host-do-not-redispatch')
+    if(!r||!x)continue
+    if(rs.length!==1||xs.length!==1||x.receipt!==r.id||r.head!==input.head||x.head!==input.head)
+      add('unmatched',task,'check-receipt-and-run')
+    else if(r.state!=='completed'||x.state!=='completed')add('unsettled',task,'verify-before-resuming')
+  }
+  if(host.known!==true||host.head!==input.head||host.idle!==true||!key(host.observation)||
+    !Array.isArray(host.completed)||host.completed.length!==runs.length||!runs.every(x=>host.completed.includes(x.id)))add('host-unknown','host','no-independent-host-observation')
+  const unknown=diffs.some(d=>!['stop-path','unsettled'].includes(d.type))
+  return {head:input.head,diffs,unknown,canResume:diffs.length===0,actions:[],authorized:false}
+}
+
+function feedbackReopen(input){
+  input=snapshot(input)
+  const {feedback,items,risks,actor,at}=input||{}
+  check(key(actor)&&Number.isSafeInteger(at)&&plain(feedback)&&key(feedback.id)&&typeof feedback.summary==='string'&&feedback.summary.trim()&&feedback.summary.length<=500&&Array.isArray(feedback.affects)&&feedback.affects.length>0&&new Set(feedback.affects).size===feedback.affects.length&&Array.isArray(items)&&Array.isArray(risks),'INPUT')
+  const affected=new Set(feedback.affects),reopened=[],unchanged=[]
+  check(items.every((item,i)=>Object.hasOwn(items,i)&&plain(item)&&key(item.id)&&['passed','blocked','open'].includes(item.status))&&risks.every((r,i)=>Object.hasOwn(risks,i)&&plain(r)&&key(r.id)&&['open','accepted','closed'].includes(r.status)),'INPUT')
+  check(new Set(items.map(i=>i.id)).size===items.length&&new Set(risks.map(r=>r.id)).size===risks.length&&!items.some(i=>risks.some(r=>r.id===i.id)),'DUPLICATE_ID')
+  check([...affected].every(id=>items.some(i=>i.id===id)||risks.some(r=>r.id===id)),'AFFECTS')
+  check(key(feedback.owner)&&Number.isSafeInteger(feedback.reviewAt)&&feedback.reviewAt>at&&at>=0,'REVIEW')
+  // Edges go from each prerequisite (including risks) to its dependents.
+  const graph=new Map([...items,...risks].map(x=>[x.id,[]]))
+  for(const row of [...items,...risks]){
+    const deps=Object.hasOwn(row,'dependsOn')?row.dependsOn:[]
+    check(Array.isArray(deps)&&new Set(deps).size===deps.length,'DEPENDENCIES')
+    for(const id of deps){
+      check(graph.has(id)&&id!==row.id,'DEPENDENCIES')
+      graph.get(id).push(row.id)
+    }
+  }
+  for(const id of affected)for(const child of graph.get(id))affected.add(child)
+  for(const item of items){if(affected.has(item.id)&&item.status==='passed'){reopened.push({id:item.id,from:item.status,to:'open',reason:feedback.id,actor,at})}else unchanged.push(item.id)}
+  const riskRows=risks.filter(r=>affected.has(r.id)).map(r=>({id:r.id,from:r.status,to:'open',reason:feedback.id,actor,at}))
+  return {feedback:feedback.id,reopened,risks:riskRows,unchanged,requiresIndependentRetest:true,authorized:false,
+    review:{owner:feedback.owner,reviewAt:feedback.reviewAt,evidence:feedback.summary,affected:[...affected],verified:false}}
+}
+
+if(typeof module!=='undefined')module.exports={stageGate,approvalCheck,reconcile,feedbackReopen}
+
+/**
+ * Advisory only. Caller supplies plain data: canonical absolute product root,
+ * history = {root, ...qualityStats(samples isolated to that root)}, a dispatch
+ * row's complexity/risk/model/effort, raw provider ID, and a fresh authorized
+ * catalog = {...intersect(...), revision, checkedAt, expiresAt}. Compare with
+ * independently current revision and now (milliseconds). Recheck on change.
+ * actualModel must be the verified routesFrom key, never a requested model.
+ */
+// The ranking path is for isolated experiments only. Never infer trust from JSON.
+function routeAdvice(input) { return evaluateRoutes(input,false) }
+function routeDiagnostics(input) {
+  const {reason,minimum,coverage}=evaluateRoutes(input,true)
+  return {reason,minimum,reportedCandidates:coverage.length,source:'manual-unverified',
+    recommendation:null,authorized:false,executed:false}
+}
+function evaluateRoutes(input,diagnosticOnly) {
+  const {root, history, complexity, risk, model, effort, provider, catalog, revision, now} = input ?? {}
+  const minimum = 5 // conservative screening heuristic, not statistical confidence
+  const coverage = []
+  const result = (reason, recommendation = null) => ({
+    recommendation, reason, minimum, coverage,
+    uncertainty: '仅比较同产品同复杂度的完整历史；样本可能偏倚，未区分推理强度，不保证未来表现。使用前须复核授权。'
+  })
+  const named = s => typeof s === 'string' && !!s && s.trim() === s && !/[\p{Cc}\p{Cf}]/u.test(s)
+  const count = n => Number.isSafeInteger(n) && n >= 0
+  if (!named(root) || root !== history?.root || !/^(?:\/|[A-Za-z]:[\\/])/.test(root) ||
+      root.slice(root.startsWith('/') ? 1 : 3).split(/[\\/]/).some(p => !named(p) || p === '.' || p === '..'))
+    return result('ROOT_MISMATCH')
+  if (!['R1','R2'].includes(risk)) return result('RISK_REVIEW')
+  if (!['L1','L2','L3','L4','L5'].includes(complexity)) return result('UNKNOWN_COMPLEXITY')
+  if (!named(provider) || !named(model) || !named(effort) || (model === 'auto' && effort !== 'auto'))
+    return result('UNKNOWN_SELECTION')
+  if (!named(revision) || revision !== catalog?.revision || !count(now) || !count(catalog.checkedAt) ||
+      !count(catalog.expiresAt) || now < catalog.checkedAt || now >= catalog.expiresAt)
+    return result('STALE_CATALOG')
+  if (catalog.partial !== false || catalog.failed || !Array.isArray(catalog.routes)) return result('INCOMPLETE_CATALOG')
+
+  const routes = new Set()
+  const candidates = new Set()
+  const canonical = part => {
+    const id = decodeURIComponent(part)
+    return named(id) && id.length <= 512 && encodeURIComponent(id) === part
+  }
+  for (const route of catalog.routes) {
+    const key = route?.key
+    if (!named(key) || routes.has(key) || !Array.isArray(route.efforts) ||
+        !route.efforts.every(named) || new Set(route.efforts).size !== route.efforts.length)
+      return result('INVALID_CATALOG')
+    routes.add(key)
+    const parts = key.split('/')
+    try {
+      if (parts.length !== 2 || !parts.every(canonical)) return result('INVALID_CATALOG')
+      if (decodeURIComponent(parts[0]) !== provider) continue
+    } catch { return result('INVALID_CATALOG') }
+    if (model === 'auto' || (model === key && (effort === 'auto' || route.efforts.includes(effort)))) candidates.add(key)
+  }
+  if (!candidates.size) return result(model === 'auto' ? 'NO_LOCAL_ROUTE' : 'EXPLICIT_UNAVAILABLE')
+  if (history.conflicts !== 0 || !Array.isArray(history.groups)) return result('UNVERIFIED_HISTORY')
+
+  const seen = new Set()
+  const eligible = []
+  for (const group of history.groups) {
+    if (group?.complexity !== complexity || !candidates.has(group.actualModel)) continue
+    const {actualModel, total, passed, returned, pending, durationSamples, medianMs} = group
+    if (seen.has(actualModel) || ![total,passed,returned,pending,durationSamples].every(count) ||
+        !total || passed + returned + pending !== total || durationSamples > total - pending ||
+        (durationSamples === 0 ? medianMs !== null : !Number.isFinite(medianMs) || medianMs < 0 || medianMs > 8640000000000000))
+      return result('INVALID_GROUP')
+    seen.add(actualModel)
+    // PM-32 counts first reviews; only eventual passes contribute durations.
+    // Require complete timing to avoid rewarding unresolved or omitted work.
+    const sufficient = total >= minimum && durationSamples === total && passed > returned
+    const row = {actualModel,total,passed,returned,pending,durationSamples,medianMs,sufficient}
+    coverage.push(row)
+    if (sufficient) eligible.push(row)
+  }
+  for (const actualModel of candidates) {
+    if (!seen.has(actualModel)) coverage.push({actualModel,total:0,sufficient:false})
+  }
+  if (!eligible.length) return result('INSUFFICIENT_EVIDENCE')
+  if (diagnosticOnly) return result('UNVERIFIED_EXECUTION_SOURCE')
+  // With complete coverage the first-return rate complements first-pass rate.
+  const compare = (a,b) => b.passed/b.total - a.passed/a.total || a.medianMs - b.medianMs
+  eligible.sort(compare)
+  const [best, next] = eligible
+  if (next && compare(best,next) === 0) return result('TIED_EVIDENCE')
+  return result(model === 'auto' ? 'FIRST_PASS_THEN_MEDIAN' : 'EXPLICIT_ONLY', {model:best.actualModel, effort})
+}
+
+if (typeof module !== 'undefined') module.exports = {routeAdvice,routeDiagnostics}
+
+return {stageGate,approvalCheck,reconcile,feedbackReopen,routeDiagnostics}})()
+// Only manually supplied normalized JSON. No access to a host or product files.
+const reviewModes=['stage','approval','incident','feedback','route']
+function reviewRequest(root,version,mode){
+  if(!reviewModes.includes(mode)||typeof version!=='string'||!/^\d+\.\d+\.\d+$/.test(version))throw Error('SCOPE')
+  const {id}=migrationIntent(root,'inventory')
+  return {kind:'review.preview.v1',id,root,version,mode}
+}
+function reviewSnapshot(request,text,now){
+  if(typeof text!=='string'||text.length>65536)throw Error('SIZE')
+  let packet
+  try{packet=JSON.parse(text)}catch{throw Error('JSON')}
+  const d=packet?.data
+  if(!d||typeof d!=='object'||Array.isArray(d)||Object.keys(packet).length!==6||
+    Object.keys(request).some(k=>packet[k]!==request[k]))throw Error('MISMATCH')
+  const {root,version,mode}=request
+  if(('root' in d&&d.root!==root)||('version' in d&&d.version!==version))throw Error('MISMATCH')
+  if(mode==='stage'){
+    const r=reviewRules.stageGate(d)
+    return {stage:r.stage,next:r.next,blockers:r.blockers}
+  }
+  if(mode==='approval'){
+    const r=reviewRules.approvalCheck({...d,now})
+    return {id:r.id,scope:r.scope,expiresAt:d.expiresAt,checkedAt:now,reasons:r.reasons,requiresReapproval:r.requiresReapproval,consumed:false,authorized:false}
+  }
+  if(mode==='incident'){
+    const r=reviewRules.reconcile(d)
+    return {head:r.head,differences:r.diffs,unknown:r.unknown,next:'manual-review-only',authorized:false}
+  }
+  if(mode==='feedback'){
+    const r=reviewRules.feedbackReopen({...d,at:now})
+    return {review:r.review,reopen:r.reopened,risks:r.risks,unchanged:r.unchanged,requiresIndependentRetest:true}
+  }
+  if(mode==='route'&&d.root===root)return reviewRules.routeDiagnostics({...d,now})
+  throw Error('MISMATCH')
+}
+Object.assign(boardLabels,{
+  rvTitle:['下一步 · 阶段、审批、中断、反馈与调度（本机只读）','Next steps · Stages, approvals, interruptions, feedback and routing (local only)'],rvMode:['复核内容','Review'],
+  rvSource:['请独立核对每轮执行的实际型号、版本和授权；手填确认标记无效。','Independently verify each attempt’s execution model, version and permission. Pasted verification flags do not count.'],
+  rvSamples:['同复杂度的完整样本不足，或首次通过未超过退回。请核对计数和耗时。','Insufficient complete samples or first passes did not exceed returns. Check counts and timings.'],
+  rvCatalog:['请重新核对当前目录、修订、有效期和可用权限。','Recheck the current catalog, revision, expiration and permissions.'],
+  rvSelection:['请核对提供商、型号和强度。指定项不可用时不自动替换。','Check provider, model and effort. An unavailable selection is never replaced automatically.'],
+  rvRisk:['风险不明或较高，须先人工复核。','Risk unknown or elevated. Review manually first.'],
+  rvHistory:['请核对项目根、复杂度、历史来源及分组是否冲突。','Check project root, complexity, history source and grouping conflicts.'],
+  rvFormat:['手动交接 v1 · 时间为 Unix 毫秒，最多 65,536 字符。切换或重新生成会清空内容。data 字段：','Manual v1 · Unix milliseconds, up to 65,536 characters. Switching or regenerating clears input. Fields in data:'],
+  rvScope:['无法创建请求，请核对本机路径与版本。','Cannot create request. Check local path and version.'],
+  rvJSON:['不是有效的 JSON，请检查格式。','Invalid JSON. Check syntax.'],rvSize:['超过 65,536 字符，未处理。','Over 65,536 characters. Not processed.'],
+  rvExpiry:['仅为当时快照，不自动更新。预览未消费审批，不表示审批仍可用。','Point-in-time snapshot, not refreshed. Preview does not consume approval or establish continued validity.'],
+  rv_stage:['阶段与证据','Stage evidence'],rv_approval:['审批范围','Approval scope'],rv_incident:['中断对账','Incident reconciliation'],rv_feedback:['反馈影响','Feedback impact'],rv_route:['调度证据检查','Routing evidence check'],
+  rvNoAdvice:['不推荐型号：手动数据不能证明实际执行版本或当前授权。这里只检查输入中的风险、目录与样本缺口，不替换指定型号。','No model recommendation. Pasted data cannot establish execution version or current permission. Only risk, catalog and sample gaps are checked. Explicit selections stay unchanged.'],
+  rvSteps:['生成请求，交给可信本机会话独立核对根目录与版本。请会话原样保留请求字段，增加 data 对象（对应规则输入），粘回完整 JSON。勿含凭据。不会自动发送或保存。','Generate a request for a trusted local session. Independently check root and version. Preserve request fields, add data with the rule input and paste the full JSON. No credentials. Nothing is sent or saved.'],
+  rvMake:['生成新请求并清空旧结果','New request and clear results'],rvInput:['本次数据 JSON','Response JSON'],rvCheck:['预览差异','Preview findings'],
+  rvBad:['数据不完整或格式不符，未采纳。请核对规则字段与时间。','Invalid data. Check fields and timestamps.'],rvMismatch:['请求或范围不符，未采纳。','Request or scope mismatch.'],
+  rvWarning:['仅反映预览时的输入，未验证来源。无差异也不代表批准、恢复或签收。操作前重新核验；不重派、不调用模型。','Snapshot of unverified inputs. No differences does not imply approval, recovery or sign-off. Recheck before acting. No dispatch or model call.']
+})
+function routeHint(reason){
+  if(reason==='UNVERIFIED_EXECUTION_SOURCE')return 'rvSource'
+  if(reason==='RISK_REVIEW')return 'rvRisk'
+  if(reason==='INSUFFICIENT_EVIDENCE')return 'rvSamples'
+  if(['STALE_CATALOG','INCOMPLETE_CATALOG','INVALID_CATALOG'].includes(reason))return 'rvCatalog'
+  if(['EXPLICIT_UNAVAILABLE','NO_LOCAL_ROUTE','UNKNOWN_SELECTION'].includes(reason))return 'rvSelection'
+  return 'rvHistory'
+}
+function ReviewPanel({root,version,t}){
+  const h=React.createElement,[mode,select]=React.useState('stage'),[req,set]=React.useState(null)
+  const [text,edit]=React.useState(''),[result,show]=React.useState(null)
+  const clear=()=>{set(null);edit('');show(null)}
+  const fields={stage:'version, baseline, stage, mode, requirements[], risks[], proofs[]',approval:'id, preview, action, root, version, baseline, permission, revision, issuedAt, expiresAt, used, current',incident:'head, plan[], board[], receipts[], runs[], host',feedback:'feedback {id, summary, affects[], owner, reviewAt}, items[], risks[], actor',route:'root, history, complexity, risk, model, effort, provider, catalog, revision'}
+  function make(){clear();try{set(reviewRequest(root,version,mode))}catch{show({error:'rvScope'})}}
+  function preview(){try{const now=Date.now();show({time:new Date(now).toISOString(),authorized:false,data:reviewSnapshot(req,text,now)})}catch(e){show({error:({MISMATCH:'rvMismatch',SIZE:'rvSize',JSON:'rvJSON'})[e.message]||'rvBad'})}}
+  const box={width:'100%',boxSizing:'border-box',display:'block',color:'inherit',background:'var(--dsw-alias-bg-layer-1)',border:'1px solid var(--dsw-alias-border-l2)'}
+  return h('details',{style:{overflowWrap:'anywhere'}},h('summary',null,t('rvTitle'),' · ',version),
+    h('label',{className:'pm-picker'},t('rvMode'),h('select',{value:mode,onChange:e=>{clear();select(e.target.value)}},reviewModes.map(m=>h('option',{key:m,value:m},t('rv_'+m))))),
+    mode==='route'&&h('p',null,t('rvNoAdvice')),h('p',null,t('rvSteps')),h('button',{type:'button',onClick:make},t('rvMake')),
+    mode==='route'&&h('code',null,'history: {root, conflicts, groups: [{complexity, actualModel, total, passed, returned, pending, durationSamples, medianMs}]}; catalog: {revision, checkedAt, expiresAt, partial, routes: [{key, efforts}]}'),
+    h('p',null,t('rvFormat'),h('code',null,fields[mode])),mode==='approval'&&h('p',null,t('rvExpiry')),
+    req&&h('textarea',{style:box,readOnly:true,value:JSON.stringify(req),'aria-label':t('rvMode')}),
+    req&&h('label',null,t('rvInput'),h('textarea',{style:box,rows:5,value:text,spellCheck:false,onChange:e=>{show(null);edit(e.target.value)}})),
+    req&&h('button',{type:'button',disabled:!text.trim(),onClick:preview},t('rvCheck')),
+    h('p',null,t('rvWarning')),result&&h('div',{role:'status'},mode==='route'&&result.data&&h('p',null,t(routeHint(result.data.reason))),result.error?t(result.error):h('pre',{style:{whiteSpace:'pre-wrap'}},JSON.stringify(result,null,2))))
+}
+
 // Runs only on request, inside a separate, mounted BoardView in the current page.
 Object.assign(boardLabels,{
   stRun:['运行自测','Run self-test'],stStop:['停止自测','Stop test'],stRetry:['重新自测','Run again'],
@@ -2247,6 +2640,8 @@ function Iterations({ctx,sessionId,cwd,hostId,data,t}) {
       target && selected!==target && h('button',{type:'button',onClick:()=>select(target)},t('returnTarget'))),
     notice && h('small',{role:'status'},t(notice),index?.failed && h('button',{type:'button',onClick:()=>{setIndex(null);retry(i=>i+1)}},t('retry'))),
     selected && selected!==target && h('small',null,t('browsing')),
+    !hostId && data.definition && h(MigrationPanel,{key:JSON.stringify([sessionId,cwd]),root:cwd,t}),
+    !hostId && data.definition && selected && h(ReviewPanel,{key:JSON.stringify(['review',sessionId,cwd,selected]),root:cwd,version:selected,t}),
     selected && h(Workbench,{key:`board:${selected}`,version:selected,root:cwd,load,t,ctx,sessionId,localQuality:!hostId,
       editable:selected===boardModel.boardTarget(data.status||'') && !!data.definition && !!data.plan && !hostId,
       cacheKey:JSON.stringify([sessionId,hostId,cwd,selected]),plan:selected===target?data.plan:null}),

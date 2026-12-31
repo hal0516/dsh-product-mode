@@ -104,10 +104,12 @@ test('feedback cannot mix types, unblock or silently drop risks',()=>{
   assert.equal(r.requiresIndependentRetest,true);assert.equal(r.risks[0].to,'open');assert.deepEqual(r.unchanged,['A'])
   assert.deepEqual(feedbackReopen(report).reopened,[{id:'A',from:'passed',to:'open',reason:'F',actor:'qa',at:12}])
 })
-test('candidate review request and five data paths only, never installed',()=>{
-  const c=compose({candidate:true}),live=compose({candidate:'2.5.0'})
-  assert.equal(live,readFileSync(new URL('dashboard/client.js',import.meta.url),'utf8'))
-  assert.ok(!live.includes('ReviewPanel')&&c.includes('!hostId && data.definition && selected && h(ReviewPanel'))
+test('review request and five data paths only, never granted',()=>{
+  const c=compose({candidate:true}),live=readFileSync(new URL('dashboard/client.js',import.meta.url),'utf8')
+  assert.equal(c,live)
+  assert.ok(c.includes('!hostId && data.definition && selected && h(ReviewPanel'))
+  const legacy=compose({candidate:'2.5.0'})
+  assert.ok(!legacy.includes('ReviewPanel')&&!legacy.includes('MigrationPanel'))
   const end=c.indexOf('function ReviewPanel'),start=c.indexOf('function migrationIntent')
   assert.ok(start>0&&end>start)
   const {reviewRequest,reviewSnapshot}=vm.runInNewContext(c.slice(start,end)+';({reviewRequest,reviewSnapshot})',{crypto:globalThis.crypto,boardLabels:{}})

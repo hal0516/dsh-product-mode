@@ -106,3 +106,22 @@
 ## D-023 · 2026-12-31 · V2.7.0 本机正式签收
 
 用户明确签收 V2.7。冻结计划 PLAN.md（`06715176287c3ac8ae0cfec640aad409aeb0febd35bfadb778f8d40fd52802c3`）不改，独立验收报告绑定版本 2.7.0、规则（v27-rules.js `e2494e85…`、route-advice.js `650b979f…`）、反馈（feedback-review.mjs `52d88a3d…`、feedback-store.mjs `ec6edb4b…`）及证据（V2.7 四套 35/35、完整回归 178/178、独立挑战 R1 修复）。签收不等于发布；真实宿主授权、真实跨轮/重开页面、实际型号、真页断点恢复仍未验。现用工作台仍为 2.5.0。
+
+## D-024 · 2026-12-31 · 迁移后复验、升版 2.7.0 与发行准备
+
+- 迁移后复验：仓库完整，HEAD=origin/main `9b82365`，DSH 0.4.0-rc.2，preset 与 dashboard 已 link 挂载，现用工作台 2.5.0（`b0fa8be4…`）。本机 Node 24.18.0 下 `node regression.mjs` 在 boardShards 报 incomplete（test:pass 事件缺 entryFile）；安装 Node 24.22.3 并设 nvm 默认后，本机 regression 165/165、全量 178/178 通过（R-014）。
+- 用户决定（选择项）：推进方向为真实宿主验证、升版工作台至 2.7.0、准备正式发布、立项 V3.0；用户将重启 DSH 后告知。授权本机升版与发行准备；对外发布、提交与推送另行授权。
+- 升版结果：dashboard/package.json 2.7.0，dashboard/client.js 换为综合构建 `32a92d55…`（194444 字节），V2.md/README 更新，build.mjs 默认入口改为写出综合构建，release-check pins 与相关测试同步；回归 165/165、相关测试 40/40、发行预检 source/copy 12/12。发行归档 `.product/releases/product-mode-2.7.0.tar.gz` `5ffd32fb…`，未提交、未发布。详见 v2.7.0/RELEASE.md。
+- 未决：真实宿主重启后的加载与页面、干净安装、真实跨机、回滚实测、正式对外发布；V3.0 范围与验收标准待确认。
+
+## D-025 · 2026-12-31 · 发行清单与 V3.0 范围确认
+
+- 用户确认 2.7.0 发行清单维持 12 个运行文件，不纳入 migration-check.py、asset-inventory.py、feedback-*.mjs、v27-rules.js、route-advice.js 等开发仓库工具（V2.md 已注明不在发行包内）。
+- V3.0 范围提案（PM-43～47，`.product/iterations/v3.0.0/PLAN.md`）用户选择稍后再说，保持提案状态，不改路线；待用户补充后确认范围与验收标准。
+
+## D-026 · 2026-12-31 · V2.8.0 立项：GitHub 地址一次安装
+
+- 用户建议并确认（选择项）：在 DSH「添加插件」直接输入 GitHub 地址安装本插件更合适；立项 V2.8.0 并实施。
+- 事实：DSH 插件管理器接受 Git 规格，但只有含 `dsh.bundle` 并加入 profile bundles 的包才作为插件层加载；仓库根当时无 `package.json`，pnpm 安装 `github:hal0516/dsh-product-mode` 得到占位包 `@hal0516/dsh-product-mode 0.0.0`（无 `dsh.bundle`），预设与工作台不会加载。`#path:/preset`、`#path:/dashboard` 子目录规格实测可装，但需两次输入，不作主路径。
+- 决定与方案：根 `package.json` 作为单一 DSH bundle，`dsh.bundle.patch` 复用 `preset/cordis.patch.yml` 与 `dashboard/cordis.patch.yml`；包名沿用 `@local/product-dashboard` 以匹配 `dashboard/client.js` 内写死的客户端模块 id；`exports["./client"]` 指向 `dashboard/client.js`，新增根 `index.mjs` 提供空 `apply`；不写 `"type":"module"`。保留现有本地两包安装，文档二选一，切换前移除旧包。发行清单仍为 12 文件（D-025），本版不改 V2.md（避免改变已记录的 2.7.0 归档摘要）。
+- 未决：真实 GitHub 地址安装与切换的 E4 需提交并推送到公开 main 后验证（另行授权）；提交、推送、发布未执行。

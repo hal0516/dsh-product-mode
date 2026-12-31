@@ -154,8 +154,8 @@ test('PM-31 untested cases block despite a signed-looking field; read-only check
   assert.equal(changed.planNote,'未签收');assert.equal(changed.assessment,null);assert.equal(changed.precheck,null)
   assert.deepEqual(fs.readdirSync(folder),['000001.json'])
 })
-test('PM-29 isolated build matches installed 2.5.0; preview only relative test paths',()=>{
-  assert.equal(compose({candidate:'2.5.0'}),src('dashboard/client.js'))
+test('PM-29 isolated build matches installed 2.7.0; preview only relative test paths',()=>{
+  assert.equal(compose({candidate:true}),src('dashboard/client.js'))
   const candidate=compose({candidate:'2.5.0'})
   assert.doesNotMatch(candidate,/MigrationPanel|ReviewPanel|routeDiagnostics|reviewRules/)
   assert.throws(()=>compose({candidate:'2.5'}),/UNKNOWN_CANDIDATE/)

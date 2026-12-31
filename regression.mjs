@@ -11,6 +11,7 @@ const cwd=realpathSync(fileURLToPath(new URL('.',import.meta.url)))
 assert.equal(process.cwd(),cwd,'Run from the Product Mode development root')
 const suites=['board.test.mjs','board-cli.test.mjs','dispatch.test.mjs','team-pilot/summary.test.mjs','monitor.test.mjs','run-reader.test.mjs','quality.test.mjs','quality-run.test.mjs','quality-stats.test.mjs','quality-report.test.mjs','quality-store.test.mjs','route-advice.test.mjs','release-check.test.mjs']
 suites.push('v27-rules.test.mjs','feedback-review.test.mjs')
+suites.push('bundle-install.test.mjs')
 const read=f=>readFileSync(f,'utf8')
 const client=()=>createHash('sha256').update(readFileSync('dashboard/client.js')).digest('hex')
 const original=client()
@@ -27,7 +28,7 @@ function run(...args){
 run('--check','dashboard/client.js')
 const {requirements,parseStatus}=vm.runInNewContext(read('overview.js')+';({requirements,parseStatus})')
 const plans=[]
-for(let minor=4;minor<=7;minor++){
+for(let minor=4;minor<=8;minor++){
   const version=`2.${minor}.0`,source=read(`.product/iterations/v${version}/PLAN.md`),rows=requirements(source)
   assert.ok(rows.length>0&&rows.every(r=>!r.conflict&&r.operation&&r.expected))
   assert.deepEqual(planIds(source),Array.from(rows,r=>r.id).sort(),version)

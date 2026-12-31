@@ -23,3 +23,6 @@ __pycache__/
 .product/iterations/*/board/.pending-*
 .product/iterations/*/dispatch-local/
 .product/iterations/*/quality-local/
+
+# Release artifacts (not committed)
+.product/releases/
