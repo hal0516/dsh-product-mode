@@ -1,10 +1,10 @@
 {
   "name": "@local/product-dashboard",
-  "version": "2.7.0",
+  "version": "2.8.0",
   "private": true,
   "engines": {"dsh": "^0.4.0-rc.1"},
   "exports": {".": "./index.mjs", "./client": "./dashboard/client.js", "./package.json": "./package.json"},
-  "files": ["index.mjs", "preset/cordis.patch.yml", "dashboard/cordis.patch.yml", "dashboard/client.js", "V2.md", "README.md"],
+  "files": ["index.mjs", "preset/cordis.patch.yml", "dashboard/cordis.patch.yml", "dashboard/client.js", "V2.md", "README.md", "docs/USAGE.md"],
   "dsh": {
     "bundle": {"patch": ["preset/cordis.patch.yml", "dashboard/cordis.patch.yml"]},
     "client": {

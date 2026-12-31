@@ -10,7 +10,7 @@ import {fileURLToPath} from 'node:url'
 export const pins=Object.freeze({
   'preset/cordis.patch.yml':'86bf34fc2bbc79eacc27a816261c7b73a83690c0a3870c2776d232e018b7ac7d',
   'preset/package.json':'b035fcada4610d826cf811b46e580dd5e226fca95e187591bbe42f420530d92b',
-  'dashboard/package.json':'16520bfd02568eb18520428883209ed88367f20d3c25ba53f4dd3508888b1c7d',
+  'dashboard/package.json':'113839f4435789ed013ca6f73e1695b65548d9421ab0498654a82ab28a51950b',
   'dashboard/index.js':'0bd44a9a8e05bc6f41d45d0fa01876bccccdb56cd1b4c2f5ed194bb83e91676e',
   'dashboard/cordis.patch.yml':'bbb9cb07c98fe9837a9ef937c6ccdfd15da0c49e260e088250add6b4b6eddde7',
   'dashboard/client.js':'32a92d555e6a5b01a9690c59591c16ff8bbf66900774d32ba265992b3d25a6e4',
@@ -19,7 +19,7 @@ export const pins=Object.freeze({
   'dispatch.js':'9a20c171153db441318c9d87fc6d01cb635e7822562d724b567ca977573f1b9d',
   'team-run.mjs':'1700fe263fc04cad54b4577daece41d2d337caec4b3db3da71e0da54c02a4134',
   'product.py':'eca4e564cae430d511e13bb42beb618eaac23c57bc1982a15dbb64812af5c955',
-  'V2.md':'3aafea8c52444bf3bd52ef503cfb615a4ee14551dd6fba79005a7b44bec2bd24'
+  'V2.md':'82b3b78c72d730772c14eae6a25725718cffba2e9676984b45550bc1ac3ef8ab'
 })
 const hash=b=>createHash('sha256').update(b).digest('hex')
 const source=path.dirname(fileURLToPath(import.meta.url))
@@ -68,7 +68,7 @@ function version(binary,args){
   return p.status===0?p.stdout.trim():''
 }
 export function preflight(mode,root,dsh){
-  const report={mode:mode==='source'?'source':'copy',expected:{preset:'1.0.0',dashboard:'2.7.0',engine:'^0.4.0-rc.1'},
+  const report={mode:mode==='source'?'source':'copy',expected:{preset:'1.0.0',dashboard:'2.8.0',engine:'^0.4.0-rc.1'},
     rehearsalDigest:hash(JSON.stringify(pins)),matched:[],errors:[],preflightPassed:false,
     releaseBlockers:['SOURCE_COMMIT_UNVERIFIED','RELEASE_ARTIFACT_UNVERIFIED',
       'ROLLBACK_NOT_VERIFIED','CLEAN_INSTALL_NOT_VERIFIED','PUBLICATION_NOT_AUTHORIZED'],

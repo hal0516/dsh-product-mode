@@ -22,3 +22,9 @@
 - 对照（现状问题）：`pnpm add github:hal0516/dsh-product-mode` 得到 pnpm 占位包（`@hal0516/dsh-product-mode 0.0.0`，无 `dsh.bundle`）。
 - 未验：真实 GitHub 地址在 DSH「添加插件」安装、旧本地两包切换与重复行检查（E4，需提交推送）；根 `package.json` 在真实宿主安装后的模块加载；V2.8.0 升版与发行不在本轮。
 - 文档：README 安装说明改为 GitHub 地址一次安装 / 本地两目录二选一；V2.md 保持 2.7.0 发行文本（避免改变已记录归档摘要），待 V2.8.0 升版时更新。
+
+## 隔离 profile 安装验证（2026-12-31）
+
+- E3：`dsh plugin --profile pm28-test add github:hal0516/dsh-product-mode` 初始化隔离 profile 并安装，manifest 记录 `"@local/product-dashboard": "github:hal0516/dsh-product-mode"`，bundles 自动加入 `@local/product-dashboard`。
+- E3：`dsh --profile pm28-test --dump-config` 退出码 0（572 行），合成配置含 `id: preset-product-mode`（`id: product-mode` 预设）与 `id: product-dashboard`（`name: '@local/product-dashboard'`）两行，来自同一仓库包。
+- 测试 profile `pm28-test` 已删除；现用 web profile 未改动（仍为本地两链接包）。E4：真实「添加插件」对话框安装与旧两包切换仍待用户实测。

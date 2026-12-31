@@ -131,3 +131,16 @@
 - 用户授权提交并推送当前全部改动（2.7.0 升版与发行准备、V2.8.0 根 bundle、记录与测试）到公开 main，不发布、不创建 release。推送 `21c7e0f`（`9b82365..21c7e0f`）。
 - 推送前核对 GitHub 官方 Ed25519 指纹（SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU）后写入 known_hosts，SSH 认证为 hal0516；按 D-005 使用隐私邮箱身份，未改全局配置。
 - GitHub 地址安装（E3，临时目录 `pnpm add github:hal0516/dsh-product-mode`）得到 `@local/product-dashboard 2.7.0`，含 `dsh.bundle` 双补丁、客户端 194444 字节与 host 入口。E4：待用户在 DSH「添加插件」移除旧本地两包后输入 `https://github.com/hal0516/dsh-product-mode` 实测；未验证前不关闭 R-015。
+
+## D-028 · 2026-12-31 · V2.8.0 本机正式签收与发布形式
+
+- 用户确认签收 V2.8.0，接受 v2.8.0/ACCEPTANCE.md 中未验项（真实「添加插件」对话框安装、旧本地两包切换与重复行、根包安装后在真实宿主的模块加载；R-015 保持开放）。冻结计划 PLAN.md（5aa5d9dc…）不改；签收不等于自动发表或撤销未验项的记录。
+- 用户指定正式发布形式为 GitHub Release：升版 2.8.0（根包与 dashboard）、更新 V2.md/README/详细使用文档、重新生成发行归档与回滚说明、打 v2.8.0 tag 并创建 GitHub Release；不发布到 npm。当前环境无 GitHub API 凭据，Release 页面由用户创建或另行授权方式。
+
+## D-029 · 2026-12-31 · 2.8.0 升版、详细使用文档与 GitHub Release 准备
+
+- 用户要求 V2.8.0 签收后更新详细使用文档并正式发布，发布形式选 GitHub Release（D-028）。
+- 升版：根 `package.json` 与 `dashboard/package.json` 2.8.0；`dashboard/client.js` 保持 `32a92d55…`（194444 字节）；`V2.md` 标题 2.8.0 并补充 GitHub 地址安装说明；README 链接详细文档；`release-check.mjs` pins（dashboard/package.json、V2.md）与 `expected.dashboard` 2.8.0、对应测试同步。
+- 文档：新增 `docs/USAGE.md`（安装、产品初始化、工作方式、迭代记录、工作台、本地工具、迁移、限制、版本速览）。
+- 发行：`.product/releases/product-mode-2.8.0.tar.gz` `441945f7…`，92480 字节，12 文件；source/copy 预检 12/12；回归 167/167。
+- 待办：推送 `v2.8.0` tag 与创建 GitHub Release（本环境无 API 凭据，Release 页面由用户在网页创建或另行授权方式）；真实对话框安装等待用户实测。

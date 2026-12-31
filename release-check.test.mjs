@@ -41,7 +41,7 @@ test('PM-33 trusted source and standalone runtime: CLI, migration help, no profi
   assert.equal(help.status,0);assert.match(help.stdout,/export,import/)
   assert.deepEqual(fs.readdirSync(root,{recursive:true}),before);assert.deepEqual(check(),report)
   for(const key of ['releaseReady','authorized','installed','published'])assert.equal(report[key],false)
-  assert.equal(report.expected.dashboard,'2.7.0')
+  assert.equal(report.expected.dashboard,'2.8.0')
   assert.equal(JSON.parse(fs.readFileSync(join(copy,'dashboard/package.json'))).version,report.expected.dashboard)
   assert.ok(['SOURCE_COMMIT_UNVERIFIED','RELEASE_ARTIFACT_UNVERIFIED','ROLLBACK_NOT_VERIFIED','CLEAN_INSTALL_NOT_VERIFIED','PUBLICATION_NOT_AUTHORIZED'].every(x=>report.releaseBlockers.includes(x)))
 })
