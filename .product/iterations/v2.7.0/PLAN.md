@@ -70,3 +70,7 @@ E2 通过：Node 24.22.3，`node --test feedback-review.test.mjs` 7/7。独立�
 ## PM-41 持久化与解锁（第 12 轮）
 
 新增 `feedbackDraft` 与 `feedbackUnlock`：`feedbackDraft` 将反馈裁决规范化为可持久化草案（`feedback.draft.v1`），绑定 incident/owner/reviewAt/affected/preserved/missing/blockers/failures/next 及 digest，`authorized/unlocked/signed` 恒为 false；`feedbackUnlock` 仅在 `next=manual-review-only` 且解锁者为非 owner、时间不早于 reviewAt 时判 `unlocked=true`，仍不授权、不签收、不自动落盘。写盘 CLI（feedback-local 存储）仍未做。修正 STATUS 目标版本字段回归（签收说明不得混入版本号）。V2.7 三套 33/33，完整回归 176/176。真实身份、时钟、宿主、实际型号仍缺证据。
+
+## PM-41 写盘持久化（第 13 轮）
+
+新增 `feedback-store.mjs`：`feedback-local` 追加式链式存储，`review/apply/status/check` 四态。draft 经 `feedbackDraft` 规范化，apply 绑定审核码与 previous 头，篡改、断号、错码、错根、非法版本均拒绝；写盘不授权、不签收、不自动执行。反馈存储测试 2/2，完整回归 178/178。真实身份、时钟、宿主、实际型号仍缺证据，不因规则与存储测试放行。
