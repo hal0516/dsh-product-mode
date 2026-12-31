@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
-import {feedbackReview,feedbackBatch} from './feedback-review.mjs'
+import {feedbackReview,feedbackBatch,feedbackDraft,feedbackUnlock} from './feedback-review.mjs'
 
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex')
 function fixture(){
@@ -139,6 +139,24 @@ test('PM-41 risk-only feedback requires independent proof and does not reopen un
   const f=fixture();f.origin.opening.feedback.affects=['R'];f.repair();f.run('R')
   assert.deepEqual(f.read().missing,['R/regression']);f.run('R','regression')
   assert.deepEqual(f.read().affected,['R']);assert.equal(f.read().next,'manual-review-only')
+})
+test('PM-41 draft is a bound snapshot; unlock requires independent re-verification',()=>{
+  const f=fixture()
+  const hold=f.read()
+  const draft=feedbackDraft(hold)
+  assert.equal(draft.kind,'feedback.draft.v1');assert.equal(draft.next,'hold')
+  assert.match(draft.digest,/^[0-9a-f]{64}$/)
+  assert.deepEqual(feedbackDraft(hold).digest,draft.digest)
+  assert.equal(draft.authorized,false);assert.equal(draft.unlocked,false);assert.equal(draft.signed,false)
+  assert.equal(feedbackUnlock(hold,{actor:'qa',at:100,evidence:'e'.repeat(64)}).unlocked,false)  // hold
+  assert.throws(()=>feedbackUnlock(hold,{actor:'qa',at:99,evidence:'e'.repeat(64)}),/UNLOCK/)   // 早于 reviewAt
+  f.repair();f.all()
+  const ready=f.read();assert.equal(ready.next,'manual-review-only')
+  assert.equal(feedbackUnlock(ready,{actor:'qa',at:100,evidence:'e'.repeat(64)}).unlocked,true)
+  assert.equal(feedbackUnlock(ready,{actor:'dev',at:100,evidence:'e'.repeat(64)}).unlocked,false)  // 非独立
+  assert.equal(feedbackUnlock(ready,{actor:'qa',at:100,evidence:'e'.repeat(64)}).authorized,false)
+  assert.throws(()=>feedbackDraft({...ready,affected:'x'}),/DRAFT/)
+  assert.throws(()=>feedbackUnlock(ready,{actor:'qa',at:1,evidence:'bad'}),/UNLOCK/)
 })
 test('PM-41 rejects scope drift, history rewrite, duplicate evidence and self review',()=>{
   const f=fixture();f.repair();f.all()

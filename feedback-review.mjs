@@ -148,3 +148,30 @@ export function feedbackBatch(historiesText,indexText,now){
   const details=rows.map(({review:{next,...detail}})=>detail)
   return {groups,details,authorized:false,unlocked:false,signed:false}
 }
+
+// Persistable draft. A digest binds the exact verdict; writing is a separate step.
+export function feedbackDraft(review){
+  check(review&&typeof review==='object'&&!Array.isArray(review),'DRAFT')
+  const {incident,owner,reviewAt,affected,preserved,missing,blockers,failures,next}=review
+  check(id(incident)&&id(owner)&&time(reviewAt)&&
+    Array.isArray(affected)&&affected.every(id)&&Array.isArray(preserved)&&preserved.every(id)&&
+    Array.isArray(missing)&&missing.every(x=>typeof x==='string'&&/^[A-Za-z0-9._:-]+\/(?:counterexample|regression)$/.test(x))&&
+    Array.isArray(blockers)&&blockers.every(x=>typeof x==='string'&&x.length<=64)&&
+    Number.isInteger(failures)&&failures>=0&&failures<=1000&&['hold','manual-review-only'].includes(next),'DRAFT')
+  const body=[incident,owner,reviewAt,[...affected].sort(),[...preserved].sort(),[...missing].sort(),[...blockers].sort(),failures,next]
+  return {kind:'feedback.draft.v1',incident,owner,reviewAt,affected:[...affected].sort(),preserved:[...preserved].sort(),
+    missing:[...missing].sort(),blockers:[...blockers].sort(),failures,next,digest:hash(body),authorized:false,unlocked:false,signed:false}
+}
+
+// Unlock is an independent, manual re-verification — never an automatic transition.
+export function feedbackUnlock(review,decision){
+  check(review&&typeof review==='object'&&!Array.isArray(review),'UNLOCK')
+  fields(decision,['actor','at','evidence'])
+  const {incident,owner,reviewAt,next}=review
+  check(id(incident)&&id(owner)&&time(reviewAt)&&['hold','manual-review-only'].includes(next),'UNLOCK')
+  check(id(decision.actor)&&time(decision.at)&&digest(decision.evidence)&&decision.at>=reviewAt,'UNLOCK')
+  const independent=decision.actor!==owner
+  const unlocked=next==='manual-review-only'&&independent
+  return {incident,unlocked,authorized:false,signed:false,
+    requires:unlocked?[]:['independent-reverification','complete-retest'],next}
+}

@@ -66,3 +66,7 @@ E2 通过：Node 24.22.3，`node --test feedback-review.test.mjs` 7/7。独立�
 ## PM-41 多反馈交叉核验（第 11 轮）
 
 独立挑战发现：`feedbackBatch` 的共享证据校验遗漏 opening↔opening 向——两个事故用同一 `origin.evidence` 摘要不被拒绝，重复开案可能被当作独立佐证并误进 manual-review-only。修复：在 `originals.add(origin.evidence)` 前检查 `!originals.has(origin.evidence)`，同开案证据抛 SHARED_EVIDENCE；补测试（F5 与 F1 同开案证据拒绝）。`summary` 为自由文本暂不强唯一。循环依赖去重是既定行为，非遗漏。V2.7 三套 32/32，完整回归 164 passed。真实身份、时钟、宿主原子消费、真页断点恢复仍缺证据，不因规则测试放行。
+
+## PM-41 持久化与解锁（第 12 轮）
+
+新增 `feedbackDraft` 与 `feedbackUnlock`：`feedbackDraft` 将反馈裁决规范化为可持久化草案（`feedback.draft.v1`），绑定 incident/owner/reviewAt/affected/preserved/missing/blockers/failures/next 及 digest，`authorized/unlocked/signed` 恒为 false；`feedbackUnlock` 仅在 `next=manual-review-only` 且解锁者为非 owner、时间不早于 reviewAt 时判 `unlocked=true`，仍不授权、不签收、不自动落盘。写盘 CLI（feedback-local 存储）仍未做。修正 STATUS 目标版本字段回归（签收说明不得混入版本号）。V2.7 三套 33/33，完整回归 176/176。真实身份、时钟、宿主、实际型号仍缺证据。
