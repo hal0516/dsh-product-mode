@@ -94,3 +94,7 @@
 ## D-020 · 2026-12-31 · 授权提交并同步 GitHub
 
 用户授权本地 commit 并同步 GitHub。提交 `cc11104`（73 文件，+8249/−40）到 hal0516/dsh-product-mode 的 main，含 V2.5 质量工具与签收升版、V2.6 发布迁移工具、V2.7 反馈路由预研（暂停未验证）、v2.4.0～v2.7.0 治理记录。敏感扫描无命中；.gitignore 排除凭据与 dispatch-local/quality-local 运行台账。GitHub SSH 主机指纹核对官方后加入 known_hosts，`ssh -T` 认证为 hal0516。仍不发布，真实发布、换机与干净安装另授权。
+
+## D-021 · 2026-12-31 · V2.6 备份、本机隔离演练与授权发布
+
+用户决定：① 用本机隔离目录做独立安装与同机恢复演练（无真实第二环境，异机仍未验）；② 备份全部隔离夹具运行台账；③ 授权生成正式发行制品；④ 面板真页验证（批准配对）。已生成完整备份 `/root/backups/pm26-full-backup-20261231.tar.gz`（137MB，`dea36846923cfff5f61d70f962032d2837040ce3a72caa9f4649ad3a5c7d779b`）与 V2.5 发行归档 `/root/pm26-v25-release/product-mode-2.5.0.tar.gz`（12 文件，`75698406439259b6ae385d191cde7cf8f3b31596a2150b94d8bce52f10f8847e`）。本机隔离目录独立安装预检 12/12、board-cli 独立运行 revision 0。正式对外发布仍另授权。
